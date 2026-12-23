@@ -48,7 +48,8 @@ Geser untuk melihat, tuas kiri atau WASD untuk berjalan, cubit atau gulir untuk 
 | `npm run rapikan` | Merapikan format kode |
 | `npm run cek` | Membuka hasil build, mencoba tombol, dan memastikan tidak ada error |
 | `npm run foto -- 1280x720 tinggi 0:0.45` | Memotret sudut tertentu ke folder `hasil/` |
-| `npm run cahaya` | Menghitung ulang cahaya di Blender dari nol |
+| `npm run cahaya` | Menghitung cahaya di Blender, hanya bagian yang berubah |
+| `python3 alat/foto_asli.py` | Membuat ulang tekstur kelopak, mawar, dan bir dari foto asli |
 
 `cek` dan `foto` butuh `npm run build` lebih dulu dan Chromium: `npx playwright-core install --only-shell chromium`.
 
@@ -66,7 +67,15 @@ Geser untuk melihat, tuas kiri atau WASD untuk berjalan, cubit atau gulir untuk 
 
 Cahaya dan bayangan dihitung sekali di Blender, dalam dua lapis: langit dan lampu. Hasilnya disimpan di model. HP tinggal mencampur keduanya, jadi senja bisa berubah ke malam tanpa menghitung bayangan.
 
-Bila bentuk atau lampu berubah, jalankan workflow **Hitung cahaya** di tab Actions. Hasilnya berupa artifact yang bisa dilihat dulu sebelum dipakai.
+## Supaya tidak membangun dari nol
+
+| Yang diubah | Yang perlu dijalankan |
+|---|---|
+| Kelopak, bunga, bir (`src/teras/hiasan.js`) | Tidak ada. Langsung berganti di `npm run dev`, tanpa memuat ulang halaman |
+| Shader dan kontrol (`bahan.js`, `teras.js`) | Tidak ada. Halaman memuat ulang sendiri |
+| Bangunan atau lampu (`alat/`) | Workflow **Hitung cahaya** di tab Actions |
+
+Hiasan meminjam cahaya dari peta yang sudah ada, jadi tidak ikut dihitung di Blender. Workflow **Hitung cahaya** membagi pekerjaan ke enam mesin sekaligus dan melewati bagian yang masukannya tidak berubah. Hasilnya berupa artifact yang bisa dilihat dulu sebelum dipakai.
 
 ## Lisensi
 

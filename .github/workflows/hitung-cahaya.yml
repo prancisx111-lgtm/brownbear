@@ -1,6 +1,8 @@
 name: Hitung cahaya
 
-# Dijalankan manual bila bentuk, bahan, atau lampu berubah.
+# Dijalankan manual, hanya bila bangunan atau lampu berubah.
+# Kelopak, bunga, dan minuman (src/teras/hiasan.js) tidak butuh ini.
+# Enam bagian dihitung bersamaan di enam mesin. Bagian yang masukannya sama dengan sebelumnya dilewati.
 # Hasilnya berupa artifact. Setelah dilihat bagus, baru dimasukkan ke public/tempat/teras.
 on:
   workflow_dispatch:
@@ -21,12 +23,115 @@ permissions:
 concurrency:
   group: hitung-cahaya
 
+env:
+  KERJA: ${{ github.workspace }}/.kerja
+  SAMPEL_BENDA: ${{ inputs.benda }}
+  SAMPEL_LANTAI: ${{ inputs.lantai }}
+  SAMPEL_LANGIT: ${{ inputs.langit }}
+
 jobs:
-  teras:
+  bentuk:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: alat/requirements.txt
+      - name: Pasang alat
+        run: |
+          pip install -q -r alat/requirements.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1
+      - name: Ambil simpanan Blender dan aset
+        id: simpanan
+        uses: actions/cache/restore@v6
+        with:
+          path: .kerja
+          key: aset-${{ hashFiles('alat/unduh_aset.py', 'alat/unduh.sh') }}
+      - name: Susun bentuk
+        run: alat/semua.sh bentuk
+      - uses: actions/cache/save@v6
+        if: steps.simpanan.outputs.cache-hit != 'true'
+        with:
+          path: .kerja
+          key: ${{ steps.simpanan.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bentuk
+          path: |
+            .kerja/geo.npz
+            .kerja/langit.npy
+            .kerja/langit_bl.hdr
+          retention-days: 1
+          compression-level: 1
+
+  cahaya:
+    needs: bentuk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        bagian: [benda, misc-alam, misc-lampu, lantai-alam, lantai-lampu, pano]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: alat/requirements.txt
+      - name: Pasang alat
+        run: |
+          pip install -q -r alat/requirements.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1
+      - name: Ambil simpanan Blender dan aset
+        id: simpanan
+        uses: actions/cache/restore@v6
+        with:
+          path: .kerja
+          key: aset-${{ hashFiles('alat/unduh_aset.py', 'alat/unduh.sh') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: bentuk
+          path: .kerja
+      - name: Ambil hasil sebelumnya
+        uses: actions/cache/restore@v6
+        with:
+          path: hasil-cahaya
+          key: cahaya-${{ matrix.bagian }}-${{ github.run_id }}
+          restore-keys: cahaya-${{ matrix.bagian }}-
+      - name: Hitung ${{ matrix.bagian }}
+        id: hitung
+        env:
+          BAGIAN: ${{ matrix.bagian }}
+        run: |
+          rm -rf .kerja/sidik .kerja/bk_* .kerja/lt_* .kerja/pano_*
+          mkdir -p hasil-cahaya && cp -r hasil-cahaya/. .kerja/
+          alat/semua.sh "$BAGIAN" | tee catatan.txt
+          if grep -q '^> ' catatan.txt; then echo baru=ya >>"$GITHUB_OUTPUT"; fi
+          rm -rf hasil-cahaya && mkdir hasil-cahaya
+          cd .kerja && find sidik bk_*.npz lt_*_?.npy pano_*.npy -type f -exec cp --parents {} ../hasil-cahaya/ \; 2>/dev/null || true
+          ls -R ../hasil-cahaya
+      - uses: actions/cache/save@v6
+        if: steps.hitung.outputs.baru == 'ya'
+        with:
+          path: hasil-cahaya
+          key: cahaya-${{ matrix.bagian }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cahaya-${{ matrix.bagian }}
+          path: hasil-cahaya
+          retention-days: 1
+          compression-level: 1
+
+  kemas:
+    needs: cahaya
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     env:
-      KERJA: ${{ github.workspace }}/.kerja
       CHROMIUM: /usr/bin/google-chrome # sudah ada di mesin GitHub
     steps:
       - uses: actions/checkout@v7
@@ -43,27 +148,17 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           pip install -q -r alat/requirements.txt
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1
-      - name: Ambil simpanan Blender dan aset
-        id: simpanan
+      - name: Ambil simpanan aset
         uses: actions/cache/restore@v6
         with:
           path: .kerja
           key: aset-${{ hashFiles('alat/unduh_aset.py', 'alat/unduh.sh') }}
-      - name: Unduh Blender dan aset
-        run: alat/unduh.sh
-      - uses: actions/cache/save@v6
-        if: steps.simpanan.outputs.cache-hit != 'true'
+      - uses: actions/download-artifact@v8
         with:
           path: .kerja
-          key: ${{ steps.simpanan.outputs.cache-primary-key }}
-      - name: Hitung cahaya
-        env:
-          BENDA: ${{ inputs.benda }}
-          LANTAI: ${{ inputs.lantai }}
-          LANGIT: ${{ inputs.langit }}
-        run: alat/semua.sh "$BENDA" "$LANTAI" "$LANGIT"
+          merge-multiple: true
+      - name: Kemas
+        run: alat/semua.sh kemas
       - name: Foto hasil
         run: |
           npm run build
