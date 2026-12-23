@@ -13,7 +13,25 @@ def load():
     return np.load(KERJA + "geo.npz")
 
 
+def rapikan_sisi(F, A):
+    """Segi empat yang dua titiknya sama dijadikan segitiga, sisi yang gepeng atau kembar dibuang.
+
+    Tanpa ini Blender bisa berhenti mendadak di mesin 4 CPU ke atas. Sisi segitiga ditulis (a, b, c, c).
+    """
+    hasil, baris, ada = [], [], set()
+    for i, f in enumerate(F.tolist()):
+        u = [v for k, v in enumerate(f) if v != f[k - 1]]
+        kunci = tuple(sorted(u))
+        if len(u) < 3 or len(set(u)) < len(u) or kunci in ada:
+            continue
+        ada.add(kunci)
+        hasil.append(u if len(u) == 4 else u + u[-1:])
+        baris.append(i)
+    return np.array(hasil, F.dtype), A[baris]
+
+
 def mesh(name, V, F, A, U=None, weld=2e-4, ang=38):
+    F, A = rapikan_sisi(F, A)
     tri = F[:, 2] == F[:, 3]
     n = len(F)
     cnt = np.where(tri, 3, 4)
@@ -37,8 +55,8 @@ def mesh(name, V, F, A, U=None, weld=2e-4, ang=38):
     if U is not None:
         uv = me.uv_layers.new(name="u")
         uv.data.foreach_set("uv", U[L].astype("f4").ravel())
-    # buang sisi kembar atau rusak; tanpa ini Blender bisa berhenti mendadak di mesin 4 CPU ke atas
-    me.validate()
+    if me.validate():
+        print("## peringatan: bentuk", name, "masih punya sisi rusak", flush=True)
     if weld:
         import bmesh
 

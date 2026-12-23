@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bangun ulang teras dari nol: unduh aset, susun bentuk, hitung cahaya di Blender, lalu kemas.
 # Pakai: alat/semua.sh [sampel benda] [sampel lantai] [sampel langit]
-# Mesin kecil (2 CPU, 2 GB) butuh sekitar 25 menit. Tiap langkah dipisah supaya muat di RAM kecil.
+# Mesin kecil (2 CPU, 2 GB) butuh sekitar 25 menit, GitHub Actions sekitar 18 menit. Tiap langkah dipisah supaya muat di RAM kecil.
 set -euo pipefail
 cd "$(dirname "$0")"
 SUDUT=${1:-64} LANTAI=${2:-24} LANGIT=${3:-48}
