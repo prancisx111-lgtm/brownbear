@@ -51,13 +51,14 @@ sudut() { kerjakan "$1" "$K/bk_$1.npz" bake.py "${CAHAYA[@]}" "=${*:2}" -- bl ba
 # Tiap bagian cahaya bisa dihitung di mesin yang berbeda.
 BAGIAN=(
   batu-alam batu-lampu-0 batu-lampu-1 kota
-  misc-alam misc-lampu-0 misc-lampu-1 misc-lampu-2
-  lantai-alam-0 lantai-alam-1 lantai-alam-2 lantai-lampu-0 lantai-lampu-1 lantai-lampu-2
+  misc-alam-0 misc-alam-1 misc-lampu-0 misc-lampu-1 misc-lampu-2
+  lantai-alam-0-0 lantai-alam-0-1 lantai-alam-1-0 lantai-alam-1-1 lantai-alam-2-0 lantai-alam-2-1
+  lantai-lampu-0-0 lantai-lampu-0-1 lantai-lampu-1-0 lantai-lampu-1-1 lantai-lampu-2-0 lantai-lampu-2-1
   pano-alam pano-lampu
 )
 
 bagian() {
-  local i=${1##*-} l
+  local i=${1##*-} l a
   case $1 in
   bentuk)
     ./unduh.sh
@@ -69,11 +70,11 @@ bagian() {
   batu-alam) sudut stone_alam_0 "$SUDUT" stone:alam ;;
   batu-lampu-?) sudut "stone_lampu_$i" "$SUDUT" "stone:lampu:$i/2" ;;
   kota) sudut city_alam_0 "$SUDUT" slate:alam slate:lampu city:alam ;;
-  misc-alam) sudut misc_alam_0 $((SUDUT * 2 / 3)) misc:alam ;;
+  misc-alam-?) sudut "misc_alam_$i" $((SUDUT * 2 / 3)) "misc:alam:$i/2" ;;
   misc-lampu-?) sudut "misc_lampu_$i" $((SUDUT * 2 / 3)) "misc:lampu:$i/3" ;;
-  lantai-*-?)
-    l=${1#*-} l=${l%-*}
-    kerjakan "$1" "$K/lt_${l}_$i.npy" lantai.py "${CAHAYA[@]}" "=$LANTAI" -- bl lantai.py -- "$LANTAI" "$l" "$i"
+  lantai-*-?-?) # lapis, arah cahaya, paruh lantai
+    IFS=- read -r _ l a _ <<<"$1"
+    kerjakan "$1" "$K/lt_${l}_${a}_$i.npy" lantai.py "${CAHAYA[@]}" "=$LANTAI" -- bl lantai.py -- "$LANTAI" "$l" "$a" "$i"
     ;;
   pano-*) kerjakan "$1" "$K/pano_$i.npy" pano.py "${CAHAYA[@]}" "=$LANGIT" -- bl pano.py -- "$LANGIT" "$i" ;;
   kemas)

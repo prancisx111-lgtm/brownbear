@@ -6,7 +6,8 @@ from jalur import KERJA
 import sys, time
 from bl import *
 
-spp, KK, II = int(sys.argv[-3]), sys.argv[-2], int(sys.argv[-1])
+# argumen: <sampel> <alam|lampu> <arah 0-2> <paruh 0-1>
+spp, KK, II, PARUH = int(sys.argv[-4]), sys.argv[-3], int(sys.argv[-2]), int(sys.argv[-1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 D = load()
 m = material("m", full=True)
@@ -50,8 +51,8 @@ c.type = "ORTHO"
 o = bpy.data.objects.new("c", c)
 s.collection.objects.link(o)
 s.camera = o
-# 3 pita bertumpuk 24 px, supaya denoiser muat di RAM 2 GB
-WX, H, NB, OV = 725, 1536, 3, 24
+# 4 pita bertumpuk 24 px, 2 pita per paruh, supaya denoiser muat di RAM 2 GB
+WX, H, NB, OV = 725, 1536, 4, 24
 px = (y1 - y0) / H
 hb = H // NB + 2 * OV
 c.sensor_fit = "VERTICAL"
@@ -76,8 +77,8 @@ for k in (KK,):
         t = time.time()
         for j in range(3):
             nn.inputs[j].default_value = b[j]
-        F = np.zeros((H, WX, 3), "f4")
-        for n in range(NB):
+        F = []
+        for n in range(PARUH * 2, PARUH * 2 + 2):
             o.location = ((x0 + x1) / 2, y0 + (n + 0.5) * (H // NB) * px, 30)
             p = KERJA + f"lt_tmp.exr"
             s.render.filepath = p
@@ -88,7 +89,7 @@ for k in (KK,):
             q = np.empty(w_ * h_ * 4, "f4")
             im.pixels.foreach_get(q)
             bpy.data.images.remove(im)
-            q = q.reshape(h_, w_, 4)[OV:-OV, :, :3]
-            F[n * (H // NB) : (n + 1) * (H // NB)] = q
-        np.save(KERJA + f"lt_{k}_{i}.npy", F)
-        print("##", k, i, F.shape, F.mean((0, 1)), round(time.time() - t), "s", flush=True)
+            F.append(q.reshape(h_, w_, 4)[OV:-OV, :, :3])
+        F = np.concatenate(F)
+        np.save(KERJA + f"lt_{k}_{i}_{PARUH}.npy", F)
+        print("##", k, i, PARUH, F.shape, F.mean((0, 1)), round(time.time() - t), "s", flush=True)

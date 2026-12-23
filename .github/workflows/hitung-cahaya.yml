@@ -12,6 +12,10 @@ on:
         type: choice
         options: [penuh, coba]
         default: penuh
+      ulang:
+        description: Hitung lagi semuanya, walau tidak ada yang berubah
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -94,23 +98,26 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
-      matrix:
+      matrix: # 19 mesin, batas akun gratis 20 sekaligus
         bagian:
           - batu-alam
           - batu-lampu-0
           - batu-lampu-1
-          - kota
-          - misc-alam
+          - kota pano-alam
+          - misc-alam-0
+          - misc-alam-1
           - misc-lampu-0
           - misc-lampu-1
           - misc-lampu-2
           - lantai-alam-0
           - lantai-alam-1
           - lantai-alam-2
-          - lantai-lampu-0
-          - lantai-lampu-1
-          - lantai-lampu-2
-          - pano-alam
+          - lantai-lampu-0-0
+          - lantai-lampu-0-1
+          - lantai-lampu-1-0
+          - lantai-lampu-1-1
+          - lantai-lampu-2-0
+          - lantai-lampu-2-1
           - pano-lampu
     steps:
       - uses: actions/checkout@v7
@@ -136,12 +143,14 @@ jobs:
         id: hitung
         env:
           BAGIAN: ${{ matrix.bagian }}
+          ULANG: ${{ inputs.ulang && 1 || '' }}
         run: |
           mkdir -p hasil-cahaya && cp -r hasil-cahaya/. .kerja/
-          alat/semua.sh "$BAGIAN" | tee catatan.txt
+          read -ra bagian <<<"$BAGIAN"
+          alat/semua.sh "${bagian[@]}" | tee catatan.txt
           if grep -q '^> ' catatan.txt; then echo baru=ya >>"$GITHUB_OUTPUT"; fi
           rm -rf hasil-cahaya && mkdir hasil-cahaya
-          cd .kerja && find sidik bk_*.npz lt_*_?.npy pano_*.npy -type f -exec cp --parents {} ../hasil-cahaya/ \; 2>/dev/null || true
+          cd .kerja && find sidik bk_*.npz lt_*.npy pano_*.npy -type f -exec cp --parents {} ../hasil-cahaya/ \; 2>/dev/null || true
           ls -R ../hasil-cahaya
       - uses: actions/upload-artifact@v7
         with:

@@ -223,7 +223,7 @@ def web(n, a, q=88, ll=False):
 
 # lantai: jumlah + rasio basis
 for k, m in (("alam", RN), ("lampu", RL)):
-    L = np.stack([np.load(A + f"lt_{k}_{i}.npy") for i in range(3)])
+    L = np.stack([np.concatenate([np.load(A + f"lt_{k}_{i}_{j}.npy") for j in (0, 1)]) for i in range(3)])
     S = L.mean(0)
     lum = L.mean(-1)
     r = lum / (lum.sum(0)[None] + 1e-5)
