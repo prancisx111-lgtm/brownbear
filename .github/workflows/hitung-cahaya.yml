@@ -45,16 +45,19 @@ jobs:
           pip install -q -r alat/requirements.txt
           sudo apt-get update -qq
           sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1
-      - name: Simpanan Blender dan aset
-        uses: actions/cache@v6
+      - name: Ambil simpanan Blender dan aset
+        id: simpanan
+        uses: actions/cache/restore@v6
         with:
-          path: |
-            .kerja/blender
-            .kerja/hdri
-            .kerja/models
-            .kerja/tex
-            .kerja/*.ttf
-          key: aset-${{ hashFiles('alat/unduh_aset.py', 'alat/semua.sh') }}
+          path: .kerja
+          key: aset-${{ hashFiles('alat/unduh_aset.py', 'alat/unduh.sh') }}
+      - name: Unduh Blender dan aset
+        run: alat/unduh.sh
+      - uses: actions/cache/save@v6
+        if: steps.simpanan.outputs.cache-hit != 'true'
+        with:
+          path: .kerja
+          key: ${{ steps.simpanan.outputs.cache-primary-key }}
       - name: Hitung cahaya
         env:
           BENDA: ${{ inputs.benda }}

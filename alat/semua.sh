@@ -6,21 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SUDUT=${1:-64} LANTAI=${2:-24} LANGIT=${3:-48}
 export KERJA=${KERJA:-$(cd .. && pwd)/.kerja}
-VERSI=4.5.18
 B=${BLENDER:-$KERJA/blender/blender}
-mkdir -p "$KERJA"
 
-if [ ! -x "$B" ]; then
-  echo "> mengunduh Blender $VERSI"
-  mkdir -p "$KERJA/blender"
-  curl -fsSL "https://download.blender.org/release/Blender${VERSI%.*}/blender-$VERSI-linux-x64.tar.xz" |
-    tar -xJ -C "$KERJA/blender" --strip-components=1
-fi
+./unduh.sh
 bl() { "$B" -b --factory-startup --python-exit-code 1 -P "$@" 2>&1 | { grep -E '##|Error|rror:|line [0-9]' || true; }; }
 langkah() { echo; echo "> $1 [$(date +%T)]"; }
 
-langkah "aset"
-python3 unduh_aset.py
 langkah "bentuk"
 python3 langit.py
 bl ambil_prop.py
