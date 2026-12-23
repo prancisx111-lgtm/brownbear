@@ -12,7 +12,7 @@ export const U = {
   uSkyLow: { value: null },
   uRes: { value: new T.Vector2(1, 1) },
 };
-const umum = `
+export const umum = `
 precision highp float;precision highp int;
 uniform vec3 uNat;uniform float uLamp,uNight,uExp,uMir,uTime;uniform sampler2D uEnvN,uEnvL,uSkyLow;uniform vec2 uRes;
 #define PI 3.14159265
@@ -181,13 +181,6 @@ export function bahan(info, tex) {
     `varying vec3 vW;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float k=1.-r;float g=k*k*k*.35+exp(-r*26.)*.65;gl_FragColor=vec4(vW*g,0.);}`,
     { uMin: { value: 2.5 } },
     { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor },
-  );
-  M.kelopak = mk(
-    `attribute vec4 aQ;varying vec3 vP;varying vec3 vW;uniform float uTime;void main(){float t=uTime*(.35+.25*aQ.w)+aQ.w*40.;vec3 p=aQ.xyz;p.z=5.2-mod(p.z+t*.55,5.2);p.x+=sin(t*1.1+aQ.w*20.)*.35+mod(t*.12+aQ.w*7.,2.)-1.;p.y+=cos(t*.8+aQ.w*11.)*.35;
-   float a=t*2.3,b=t*1.7;mat2 A=mat2(cos(a),sin(a),-sin(a),cos(a)),B=mat2(cos(b),sin(b),-sin(b),cos(b));vec3 q=position*.022*(.7+.6*aQ.w);q.xz=A*q.xz;q.yz=B*q.yz;vP=p+q;vW=mix(vec3(.62,.42,.72),vec3(.78,.42,.16),step(.62,fract(aQ.w*7.)));gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
-    `varying vec3 vP,vW;void main(){vec3 E=env(vec3(0,0,1),1.)*.9;gl_FragColor=keluar(vW*vW*E*1.3);}`,
-    {},
-    { side: T.DoubleSide },
   );
   return M;
 }

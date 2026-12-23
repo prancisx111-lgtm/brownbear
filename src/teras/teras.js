@@ -1,6 +1,7 @@
 import { MeshoptDecoder as D } from 'meshoptimizer';
 import * as T from 'three';
 import { bahan, U } from './bahan.js';
+import { pasang, saring } from './hiasan.js';
 
 const $ = (q) => document.querySelector(q),
   H = new URLSearchParams(location.hash.slice(1)),
@@ -171,13 +172,14 @@ const PV = [
         D.decodeGltfBuffer(new Uint8Array(I.buffer), c, 4, B.subarray(x[0], x[0] + x[1]), 'TRIANGLES');
         return new T.BufferAttribute(cnt < 65536 ? new Uint16Array(I) : I, 1);
       };
-      g.setIndex(ix(m.i, m.x));
+      const jaring = (c, x) => saring(ix(c, x), g, m.g, J);
+      g.setIndex(jaring(m.i, m.x));
       g.boundingSphere = new T.Sphere(new T.Vector3(m.c[0], m.c[1], m.c[2]), m.c[3]);
       let g2 = g;
       if (m.lx) {
         g2 = new T.BufferGeometry();
         for (const k in g.attributes) g2.setAttribute(k, g.attributes[k]);
-        g2.setIndex(ix(m.li, m.lx));
+        g2.setIndex(jaring(m.li, m.lx));
         g2.boundingSphere = g.boundingSphere;
       }
       const o = new T.Mesh(g, M[m.g]);
@@ -269,21 +271,16 @@ const PV = [
       M.pendar,
     );
     kota.push(KP);
-    const pg = new T.InstancedBufferGeometry();
-    pg.setAttribute(
-      'position',
-      new T.Float32BufferAttribute([-1, -0.5, 0, 1, -0.5, 0, 0.8, 0.6, 0.25, -0.8, 0.6, 0.25], 3),
-    );
-    pg.setIndex([0, 1, 2, 0, 2, 3]);
-    const pq = [];
-    let sd = 7;
-    const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 90; i++) pq.push(-6 + rn() * 13, -12 + rn() * 27, rn() * 5.2, rn());
-    pg.setAttribute('aQ', new T.InstancedBufferAttribute(new Float32Array(pq), 4));
-    pg.instanceCount = 90;
-    const PT = new T.Mesh(pg, M.kelopak);
-    PT.frustumCulled = false;
-    sc.add(PT);
+    // Kelopak, mawar, dan minuman: lapisan terpisah, tidak perlu hitung cahaya ulang.
+    const bahanHias = { sc, J, tx, tekstur, petak };
+    let hias = await pasang(bahanHias);
+    import.meta.hot?.accept('./hiasan.js', async (m) => {
+      if (!m) return;
+      const baru = await m.pasang(bahanHias);
+      hias.lepas();
+      hias = baru;
+      hias.mutu(mutu);
+    });
     // cermin lantai
     const mc = new T.PerspectiveCamera();
     mc.up.set(0, 0, 1);
@@ -292,6 +289,7 @@ const PV = [
       mutu = null;
     function setMutu(k) {
       mutu = k;
+      hias.mutu(k);
       const q = K[k];
       const d = Math.min(devicePixelRatio || 1, q.dpr) * (+H.get('s') || 1);
       rd.setPixelRatio(d);
@@ -643,7 +641,7 @@ const PV = [
         }
         for (const o of kota) o.visible = false;
         L.visible = false;
-        PT.visible = false;
+        hias.tampil(false);
         U.uMir.value = 1;
         // kamera cermin: pantulkan terhadap z=0; balik sumbu X agar arah sisi muka tetap benar
         const e = cam.matrixWorld.clone().premultiply(RX);
@@ -678,8 +676,9 @@ const PV = [
         for (const o of petak) o.visible = true;
         for (const o of kota) o.visible = true;
         L.visible = true;
-        PT.visible = true;
+        hias.tampil(true);
       }
+      hias.lihat(s.p);
       const lod = K[mutu].lod;
       for (const o of petak) {
         const c = o.userData.c;
@@ -705,6 +704,7 @@ const PV = [
         U.uLamp.value = cl(1.5, 1.75, w);
         U.uExp.value = cl(1.02, 1.55, w);
       },
+      jam: (v) => (U.uTime.value = v),
       gambar,
       set: (p, q, f) => {
         const [y, b] = arah(p, q);
