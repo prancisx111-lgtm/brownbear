@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 120
     env:
       KERJA: ${{ github.workspace }}/.kerja
+      CHROMIUM: /usr/bin/google-chrome # sudah ada di mesin GitHub
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -63,7 +64,6 @@ jobs:
       - name: Foto hasil
         run: |
           npm run build
-          npx playwright-core install --with-deps --only-shell chromium
           npm run cek
           npm run foto -- 1280x720 tinggi 0:0.45 1:0.75 3:0.15
       - uses: actions/upload-artifact@v7

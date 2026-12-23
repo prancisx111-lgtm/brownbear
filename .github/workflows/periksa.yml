@@ -17,6 +17,8 @@ jobs:
   periksa:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      CHROMIUM: /usr/bin/google-chrome # sudah ada di mesin GitHub
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,8 +30,6 @@ jobs:
         run: npm run periksa
       - name: Build
         run: npm run build
-      - name: Pasang browser
-        run: npx playwright-core install --with-deps --only-shell chromium
       - name: Buka game dan coba tombolnya
         run: npm run cek
       - name: Foto

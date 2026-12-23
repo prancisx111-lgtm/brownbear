@@ -37,6 +37,8 @@ def mesh(name, V, F, A, U=None, weld=2e-4, ang=38):
     if U is not None:
         uv = me.uv_layers.new(name="u")
         uv.data.foreach_set("uv", U[L].astype("f4").ravel())
+    # buang sisi kembar atau rusak; tanpa ini Blender bisa berhenti mendadak di mesin 4 CPU ke atas
+    me.validate()
     if weld:
         import bmesh
 
