@@ -75,7 +75,7 @@ Cahaya dan bayangan dihitung sekali di Blender, dalam dua lapis: langit dan lamp
 | Shader dan kontrol (`bahan.js`, `teras.js`) | Tidak ada. Halaman memuat ulang sendiri |
 | Bangunan atau lampu (`alat/`) | Workflow **Hitung cahaya** di tab Actions |
 
-Hiasan meminjam cahaya dari peta yang sudah ada, jadi tidak ikut dihitung di Blender. Workflow **Hitung cahaya** membagi pekerjaan ke enam mesin sekaligus dan melewati bagian yang masukannya tidak berubah. Hitungan penuh sekitar 8 menit, dan sekitar 4 menit bila semua bagian dilewati (diukur 23 Desember 2026). Hasilnya berupa artifact yang bisa dilihat dulu sebelum dipakai.
+Hiasan meminjam cahaya dari peta yang sudah ada, jadi tidak ikut dihitung di Blender. Workflow **Hitung cahaya** membagi pekerjaan ke 19 mesin sekaligus dan melewati bagian yang masukannya tidak berubah. Hitungan penuh dari nol 2 menit 25 detik sampai artifact `teras` siap diunduh (diukur 23 Desember 2026), lalu foto dan tesnya menyusul. Pilihan `coba` memakai sampel lebih sedikit untuk melihat arah cahaya. Hasilnya berupa artifact yang bisa dilihat dulu sebelum dipakai.
 
 ## Lisensi
 
