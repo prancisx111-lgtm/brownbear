@@ -6,9 +6,9 @@ import sys
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import panggung
 
-BEBAN = {"awan": 0.5, "kota": 1.35}
+BEBAN = {"awan": 0.8, "kota": 1.05}
 m, n = int(sys.argv[1]), int(sys.argv[2])
-w = [BEBAN.get(q["nama"], 1.25) for q in panggung.POTONG for _ in range(q["n"])]
+w = [BEBAN.get(q["nama"], 1.0) for q in panggung.POTONG for _ in range(q["n"])]
 total, jumlah = sum(w), 0.0
 R = []
 for f, x in enumerate(w):

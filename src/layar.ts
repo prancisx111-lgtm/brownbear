@@ -1,5 +1,7 @@
 // Layar penuh dan posisi mendatar. Di HP, game dibuka lewat satu kartu: sekali tekan, layar jadi penuh dan berputar.
 // Browser hanya mengizinkan keduanya setelah ada sentuhan, jadi kartunya tidak bisa dilewati otomatis.
+import { film } from './film';
+
 const cari = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const akar = document.documentElement;
 const kelas = document.body.classList;
@@ -11,8 +13,13 @@ let bolehTegak = false; // pemain memilih tetap tegak
 let gagalPutar = false; // browser tidak bisa memutar layar sendiri, misalnya iPhone
 
 function perbarui() {
-  const masuk = !hp || (mulai && (bolehTegak || !tegak.matches));
-  kelas.toggle('masuk', masuk);
+  const boleh = !hp || (mulai && (bolehTegak || !tegak.matches));
+  kelas.toggle('film', boleh && !film.selesai);
+  kelas.toggle('masuk', boleh && film.selesai);
+  if (!film.selesai) {
+    if (boleh) film.putar(perbarui);
+    else film.jeda();
+  }
   kelas.toggle('layar-penuh', !!document.fullscreenElement);
   cari('penuh').setAttribute('aria-label', document.fullscreenElement ? 'Keluar dari layar penuh' : 'Layar penuh');
   cari('pesan').textContent = !tegak.matches

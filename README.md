@@ -49,6 +49,7 @@ Geser untuk melihat, tuas kiri atau WASD untuk berjalan, cubit atau gulir untuk 
 | `npm run cek` | Membuka hasil build, mencoba tombol, dan memastikan tidak ada error |
 | `npm run foto -- 1280x720 tinggi 0:0.45` | Memotret sudut tertentu ke folder `hasil/` |
 | `npm run cahaya` | Menghitung cahaya di Blender, hanya bagian yang berubah |
+| `alat/film/ringkas.sh film.mp4` | Memperkecil film pembuka menjadi dua berkas di `public/film/` |
 | `python3 alat/foto_asli.py` | Membuat ulang tekstur kelopak, mawar, dan bir dari foto asli |
 
 `cek` dan `foto` butuh `npm run build` lebih dulu dan Chromium: `npx playwright-core install --only-shell chromium`.
@@ -59,6 +60,8 @@ Geser untuk melihat, tuas kiri atau WASD untuk berjalan, cubit atau gulir untuk 
 |---|---|
 | `src/` | Kode game (three.js). Nama game ada di `src/nama.json` |
 | `public/tempat/` | Tempat yang sudah jadi: bentuk, tekstur, dan peta cahaya |
+| `public/film/` | Film pembuka yang diputar selama game dimuat |
+| `alat/film/` | Pembuat film pembuka: tokoh, baju, gerak, kamera. Dirender lewat workflow **Film pembuka** |
 | `alat/` | Pembuat tempat: bentuk dari Python, cahaya dari Blender |
 | `skrip/` | Pemeriksa, foto, dan penyiapan mesin |
 | `.github/workflows/` | Pemeriksaan otomatis dan hitung cahaya di GitHub Actions |

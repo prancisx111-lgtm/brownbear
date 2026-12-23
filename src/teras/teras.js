@@ -563,6 +563,8 @@ const PV = [
       const rd0 = (now - lt) / 1000,
         dt = Math.min(0.1, rd0);
       lt = now;
+      // selama film pembuka diputar, HP tidak perlu menggambar pemandangan di belakangnya
+      if (document.body.classList.contains('film')) return;
       U.uTime.value = H.has('diam') ? 3 : (U.uTime.value + dt) % 3600;
       if (tur) {
         tt = (tt + dt / 110) % 1;

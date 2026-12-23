@@ -260,6 +260,11 @@ input:focus-visible {
 .siap #muat {
   background: rgba(23, 16, 24, 0.62);
 }
+.film #muat {
+  place-content: end center;
+  background: none;
+  pointer-events: none;
+}
 .siap.masuk #muat {
   opacity: 0;
   visibility: hidden;
@@ -362,4 +367,50 @@ h1 small {
     animation: none;
     transform: rotate(-90deg);
   }
+}
+
+/* film pembuka: di belakang layar muat, garis kemajuannya tetap terlihat di bawah */
+#film {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.9s,
+    visibility 0.9s;
+}
+.film #film {
+  opacity: 1;
+  visibility: visible;
+}
+#film video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+@media (min-aspect-ratio: 16 / 9) {
+  /* garis hitam di dalam video boleh terpotong di layar yang lebih panjang */
+  #film video {
+    object-fit: cover;
+  }
+}
+#lompat {
+  position: fixed;
+  right: var(--kanan);
+  bottom: var(--bawah);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s;
+}
+.siap.film #lompat {
+  opacity: 1;
+  visibility: visible;
+}
+.film #muat h1,
+.film #kartu {
+  display: none;
+}
+.film #kemajuan {
+  opacity: 0.75;
 }

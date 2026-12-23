@@ -18,7 +18,8 @@ const ukuran = (d) =>
   );
 
 mkdirSync('hasil', { recursive: true });
-const berat = ukuran('dist');
+// tiap pemain hanya mengunduh satu dari dua berkas film
+const berat = ukuran('dist') - Math.min(...readdirSync('dist/film').map((f) => statSync(join('dist/film', f)).size));
 uji('ukuran unduhan', berat < BATAS_UNDUH, `${(berat / 1e6).toFixed(1)} MB`);
 
 // HP tegak dulu, lalu diputar mendatar seperti pemain sungguhan
@@ -35,7 +36,7 @@ const jari = (type, ...titik) =>
 const tampak = (id, ya = true) =>
   hal
     .waitForFunction(
-      ([id, ya]) => (getComputedStyle(document.querySelector(id)).visibility === 'visible') === ya,
+      ([id, ya]) => !!document.querySelector(id)?.checkVisibility({ visibilityProperty: true }) === ya,
       [id, ya],
       {
         timeout: 15_000,
@@ -63,7 +64,11 @@ try {
   uji('kartu kembali bila keluar saat tegak', await tampak('#masuk'));
   await hal.setViewportSize({ width: 800, height: 360 });
   await hal.waitForTimeout(1500);
-  uji('masuk setelah mendatar', (await tampak('#menu')) && (await hilang('#masuk')));
+  uji('film pembuka diputar', (await tampak('#lompat')) && (await hilang('#masuk')) && (await hilang('#menu')));
+  await hal.waitForFunction(() => document.querySelector('#film video').currentTime > 1, null, { timeout: 30_000 });
+  await foto('film');
+  await hal.tap('#lompat');
+  uji('masuk setelah film dilewati', (await tampak('#menu')) && (await hilang('#film')));
 
   await hal.tap('#menu');
   await tampak('#panel');
