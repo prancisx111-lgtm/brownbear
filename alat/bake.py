@@ -1,4 +1,5 @@
-# Blender: bake cahaya per sudut-muka. argumen: <spp> <grup:lapis> ...   lapis = alam | lampu
+# Blender: bake cahaya per sudut-muka. argumen: <spp> <grup:lapis[:i/n]> ...   lapis = alam | lampu
+# i/n = hanya potongan ke-i dari n, supaya satu benda besar bisa dibagi ke beberapa mesin
 import sys, os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -9,7 +10,7 @@ import bmesh
 
 a = sys.argv[sys.argv.index("--") + 1 :]
 spp = int(a[0])
-jobs = [x.split(":") for x in a[1:]]
+jobs = [(x.split(":") + ["0/1"])[:3] for x in a[1:]]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 D = load()
 O = {}
@@ -69,7 +70,7 @@ def lapis(k):
 CP = {}
 
 
-def salinan(o):
+def salinan(o, i, dari):
     # titik sampel digeser ke dalam segitiga (82%) dan diangkat 1,5 mm supaya tepi yang menempel benda lain tidak jadi hitam
     me = o.data
     n = len(me.loops)
@@ -79,7 +80,11 @@ def salinan(o):
     me.loops.foreach_get("vertex_index", I)
     N = np.empty(n * 3, "f4")
     me.corner_normals.foreach_get("vector", N)
-    N = N.reshape(-1, 3)
+    z = np.empty(n // 3 * 4, "f4")
+    me.attributes["t"].data.foreach_get("color", z)
+    a, b = (n // 3 * k // dari for k in (i, i + 1))
+    I, N, z = I[a * 3 : b * 3], N.reshape(-1, 3)[a * 3 : b * 3], z[a * 4 : b * 4]
+    n = len(I)
     P = V.reshape(-1, 3)[I].reshape(-1, 3, 3).astype("f8")
     c = P.mean(1, keepdims=True)
     fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
@@ -97,8 +102,6 @@ def salinan(o):
     m.normals_split_custom_set(N)
     m.materials.append(mm)
     a = m.attributes.new("t", "FLOAT_COLOR", "FACE")
-    z = np.empty(n // 3 * 4, "f4")
-    me.attributes["t"].data.foreach_get("color", z)
     a.data.foreach_set("color", z)
     q = bpy.data.objects.new("s_" + o.name, m)
     s.collection.objects.link(q)
@@ -107,16 +110,17 @@ def salinan(o):
     return q
 
 
-for g, k in jobs:
+for g, k, pot in jobs:
     t = time.time()
     lapis(k)
     src = O[g]
-    if g not in CP:
+    i, dari = map(int, pot.split("/"))
+    if (g, pot) not in CP:
         for x in CP.values():
             bpy.data.objects.remove(x)
         CP.clear()
-        CP[g] = salinan(src)
-    o = CP[g]
+        CP[g, pot] = salinan(src, i, dari)
+    o = CP[g, pot]
     me = o.data
     ca = me.color_attributes.new("L", "FLOAT_COLOR", "CORNER")
     me.color_attributes.active_color = ca
@@ -126,12 +130,12 @@ for g, k in jobs:
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.bake(type="DIFFUSE")
     ca = me.color_attributes["L"]
-    n = len(me.loops)
     dst = me
-    me = src.data
-    C = np.empty(n * 4, "f4")
+    C = np.empty(len(me.loops) * 4, "f4")
     ca.data.foreach_get("color", C)
     C = C.reshape(-1, 4)[:, :3]
+    me = src.data
+    n = len(me.loops)
     V = np.empty(len(me.vertices) * 3, "f4")
     me.vertices.foreach_get("co", V)
     I = np.empty(n, "i4")
@@ -148,13 +152,14 @@ for g, k in jobs:
         u = np.empty(n * 2, "f4")
         me.uv_layers["u"].data.foreach_get("uv", u)
         out["U"] = u.reshape(-1, 2)
-    np.savez(KERJA + f"bk_{g}_{k}.npz", **out)
+    np.savez(KERJA + f"bk_{g}_{k}_{i}.npz", **(out if i == 0 else dict(L=C)))
     dst.color_attributes.remove(ca)
     print(
         "##",
         g,
         k,
-        n,
+        pot,
+        len(C),
         "rata",
         C.mean(0),
         "pct",

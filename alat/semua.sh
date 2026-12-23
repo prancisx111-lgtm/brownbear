@@ -3,11 +3,10 @@
 # Langkah yang masukannya tidak berubah dilewati, jadi tidak pernah mengulang dari nol.
 #
 #   alat/semua.sh                 semua bagian
-#   alat/semua.sh benda kemas     bagian tertentu saja
+#   alat/semua.sh lantai kemas    bagian tertentu saja (daftarnya di BAGIAN, di bawah)
 #   ULANG=1 alat/semua.sh pano    paksa hitung lagi
 #
-# Bagian: bentuk benda misc-alam misc-lampu lantai-alam lantai-lampu pano kemas
-# Mutu cahaya: SAMPEL_BENDA=64 SAMPEL_LANTAI=24 SAMPEL_LANGIT=48
+# Mutu cahaya: SAMPEL_BENDA=64 SAMPEL_LANTAI=24 SAMPEL_LANGIT=48. Untuk coba-coba: 12 6 12.
 # Dari nol butuh sekitar 25 menit di mesin 2 CPU. Tiap langkah dipisah supaya muat di RAM kecil.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -17,7 +16,8 @@ B=${BLENDER:-$KERJA/blender/blender}
 K=$KERJA
 mkdir -p "$K/sidik"
 
-bl() { "$B" -b --factory-startup --python-exit-code 1 -P "$@" 2>&1 | { grep -E '##|Error|rror:|line [0-9]' || true; }; }
+# pustaka: berkas .so untuk Blender, supaya mesin GitHub tidak perlu memasang paket
+bl() { LD_LIBRARY_PATH="$K/pustaka:${LD_LIBRARY_PATH:-}" "$B" -b --factory-startup --python-exit-code 1 -P "$@" 2>&1 | { grep -E '##|Error|rror:|line [0-9]' || true; }; }
 
 # kerjakan <nama> <berkas hasil> <masukan...> -- <perintah>
 # Masukan berupa berkas (dilihat isinya) atau =nilai. Bila sidiknya sama dengan yang lalu, langkah dilewati.
@@ -44,7 +44,20 @@ kerjakan() {
 }
 
 CAHAYA=(bl.py "$K/geo.npz" "$K/langit_bl.hdr")
+
+# sudut <hasil> <sampel> <benda:lapis[:potongan]...>
+sudut() { kerjakan "$1" "$K/bk_$1.npz" bake.py "${CAHAYA[@]}" "=${*:2}" -- bl bake.py -- "${@:2}"; }
+
+# Tiap bagian cahaya bisa dihitung di mesin yang berbeda.
+BAGIAN=(
+  batu-alam batu-lampu-0 batu-lampu-1 kota
+  misc-alam misc-lampu-0 misc-lampu-1 misc-lampu-2
+  lantai-alam-0 lantai-alam-1 lantai-alam-2 lantai-lampu-0 lantai-lampu-1 lantai-lampu-2
+  pano-alam pano-lampu
+)
+
 bagian() {
+  local i=${1##*-} l
   case $1 in
   bentuk)
     ./unduh.sh
@@ -53,36 +66,30 @@ bagian() {
     kerjakan teks "$K/prop/teks_papan.npz" teks.py -- bl teks.py
     kerjakan bentuk "$K/geo.npz" geo.py adegan.py susun.py kota.py pasang.py "$K"/prop/*.npz -- python3 pasang.py
     ;;
-  benda)
-    kerjakan benda "$K/bk_city_alam.npz" bake.py "${CAHAYA[@]}" "=$SUDUT" -- \
-      bl bake.py -- "$SUDUT" slate:alam slate:lampu stone:alam stone:lampu city:alam
+  batu-alam) sudut stone_alam_0 "$SUDUT" stone:alam ;;
+  batu-lampu-?) sudut "stone_lampu_$i" "$SUDUT" "stone:lampu:$i/2" ;;
+  kota) sudut city_alam_0 "$SUDUT" slate:alam slate:lampu city:alam ;;
+  misc-alam) sudut misc_alam_0 $((SUDUT * 2 / 3)) misc:alam ;;
+  misc-lampu-?) sudut "misc_lampu_$i" $((SUDUT * 2 / 3)) "misc:lampu:$i/3" ;;
+  lantai-*-?)
+    l=${1#*-} l=${l%-*}
+    kerjakan "$1" "$K/lt_${l}_$i.npy" lantai.py "${CAHAYA[@]}" "=$LANTAI" -- bl lantai.py -- "$LANTAI" "$l" "$i"
     ;;
-  misc-*)
-    kerjakan "$1" "$K/bk_misc_${1#*-}.npz" bake.py "${CAHAYA[@]}" "=$SUDUT" -- \
-      bl bake.py -- $((SUDUT * 2 / 3)) "misc:${1#*-}"
-    ;;
-  lantai-*)
-    for i in 0 1 2; do
-      kerjakan "$1-$i" "$K/lt_${1#*-}_$i.npy" lantai.py "${CAHAYA[@]}" "=$LANTAI" -- bl lantai.py -- "$LANTAI" "${1#*-}" "$i"
-    done
-    ;;
-  pano)
-    for l in alam lampu; do
-      kerjakan "pano-$l" "$K/pano_$l.npy" pano.py "${CAHAYA[@]}" "=$LANGIT" -- bl pano.py -- "$LANGIT" "$l"
-    done
-    ;;
+  pano-*) kerjakan "$1" "$K/pano_$i.npy" pano.py "${CAHAYA[@]}" "=$LANGIT" -- bl pano.py -- "$LANGIT" "$i" ;;
   kemas)
     kerjakan kemas-mesh "$K/paket/mesh.json" kemas.py "$K/geo.npz" "$K"/bk_*.npz -- python3 kemas.py mesh
     kerjakan kemas-tekstur "$K/paket/env.bin" kemas.py "$K/langit.npy" "$K"/lt_*.npy "$K"/pano_*.npy -- python3 kemas.py tekstur
     node padat.mjs
     ;;
   *)
-    echo "bagian tidak dikenal: $1" >&2
-    exit 1
+    # nama depan saja, misalnya "lantai" atau "misc-lampu"
+    local ada=
+    for l in "${BAGIAN[@]}"; do [[ $l == "$1"-* ]] && ada=1 && bagian "$l"; done
+    [ -n "$ada" ] || { echo "bagian tidak dikenal: $1" >&2 && exit 1; }
     ;;
   esac
 }
 
-[ $# -gt 0 ] || set -- bentuk benda misc-alam misc-lampu lantai-alam lantai-lampu pano kemas
+[ $# -gt 0 ] || set -- bentuk "${BAGIAN[@]}" kemas
 for b in "$@"; do bagian "$b"; done
 echo "selesai [$(date +%T)]"

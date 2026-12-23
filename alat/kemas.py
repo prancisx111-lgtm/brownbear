@@ -3,7 +3,7 @@ import sys, os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from jalur import KERJA
-import numpy as np, json, os, sys, cv2, math
+import numpy as np, json, os, sys, cv2, math, glob
 from PIL import Image
 
 A = KERJA
@@ -62,15 +62,22 @@ def smooth(L, key):
     return L.astype("f4")
 
 
+def terang(g, k, n):
+    # satu benda bisa dihitung dalam beberapa potongan di mesin berbeda
+    L = np.concatenate([np.load(p)["L"] for p in sorted(glob.glob(f"{A}bk_{g}_{k}_*.npz"))])
+    assert len(L) == n, f"potongan cahaya {g} {k} tidak lengkap: {len(L)} dari {n}"
+    return L
+
+
 def pack(name, g, box, cell, mid):
-    z = np.load(f"{A}bk_{g}_alam.npz")
+    z = np.load(f"{A}bk_{g}_alam_0.npz")
     V = z["V"][z["I"]]
     N = nrm(z["N"])
     T = len(V) // 3
     t = np.repeat(z["t"], 3, 0)
     p = np.repeat(z["p"], 3, 0)
-    La = z["L"]
-    Lb = np.load(f"{A}bk_{g}_lampu.npz")["L"] if g != "city" else np.zeros_like(La)
+    La = terang(g, "alam", len(V))
+    Lb = terang(g, "lampu", len(V)) if g != "city" else np.zeros_like(La)
     k = np.hstack([np.round(V * 500), np.round(N * 8)]).astype("i4")
     La = smooth(np.minimum(La, RN), k)
     Lb = smooth(np.minimum(Lb, RL), k)

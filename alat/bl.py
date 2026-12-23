@@ -151,8 +151,7 @@ def cycles(spp, denoise=True):
     s.cycles.diffuse_bounces = 4
     s.cycles.caustics_reflective = False
     s.cycles.caustics_refractive = False
-    s.render.threads_mode = "FIXED"
-    s.render.threads = 2
+    s.render.threads_mode = "AUTO"  # semua inti mesin
     s.cycles.use_adaptive_sampling = True
     s.cycles.sample_clamp_indirect = 8
     return s
