@@ -21,6 +21,7 @@ export async function buka({ lebar, tinggi, hash, sentuh = false }) {
   });
   const masalah = [];
   hal.on('console', (m) => ['error', 'warning'].includes(m.type()) && masalah.push(`${m.type()}: ${m.text()}`));
+  hal.on('response', (r) => r.status() >= 400 && masalah.push(`${r.status()}: ${r.url()}`));
   hal.on('pageerror', (e) => masalah.push(`halaman: ${e.message}`));
   hal.on('requestfailed', (r) => masalah.push(`gagal unduh: ${r.url()}`));
   await hal.goto(`http://127.0.0.1:4173/#${hash}`);

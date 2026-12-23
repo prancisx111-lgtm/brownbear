@@ -67,6 +67,7 @@ jobs:
           npm run cek
           npm run foto -- 1280x720 tinggi 0:0.45 1:0.75 3:0.15
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
         with:
           name: teras
           path: |
