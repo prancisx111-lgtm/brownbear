@@ -1,4 +1,4 @@
-// Lapisan hiasan: kelopak beterbangan, kelopak di lantai, mawar di pot, dan minuman di meja.
+// Lapisan hiasan: kelopak beterbangan, kelopak dan mawar utuh di lantai, mawar di pot, dan minuman di meja.
 // Tidak ikut hitung cahaya Blender. Terangnya dibaca dari peta cahaya lantai dan benda di dekatnya,
 // jadi isi berkas ini bisa diubah kapan saja dan langsung terlihat.
 import * as T from 'three';
@@ -199,6 +199,37 @@ uniform sampler2D tB;uniform float uAA;varying vec2 vU;varying vec3 vN,vP,vA,vB;
 void main(){vec4 x=texture2D(tB,vU);float w=fwidth(x.a);float a=clamp((x.a-.45)/max(w,.02)+.5,0.,1.);if(a<mix(.5,.02,uAA))discard;vec3 al=x.rgb*x.rgb;float l=lum(al);
  vec4 t=vJ<.5?vec4(1.35,1.2,1.2,0.):vJ<1.5?vec4(1.,.58,.66,.72):vec4(1.,.90,.74,.95);al=mix(al,vec3(clamp(l*(vU.x>.5?13.:5.)+.12,0.,.9)),t.a)*t.rgb;
  vec3 N=normalize(vN);al*=mix(1.,.72,smoothstep(.55,1.05,vR));vec3 E=kena(N,vA,vB);gl_FragColor=vec4(keluar(al*E*1.15+al*al*kena(-N,vA,vB)*.3).rgb,a);}`;
+
+// Mawar utuh yang jatuh di lantai. aP = x, y, arah, acak; aS = ukuran, panjang tangkai, kemiringan, warna + 10 bila terguling angin.
+const jatuhV = (bayang) => `
+uniform sampler2D lA,rA,lB,rB;attribute vec4 aP,aS;attribute vec3 aN,aU;varying vec3 vU,vN,vP,vA,vB;varying float vJ,vZ;
+mat3 pt(vec3 a,float s){float c=cos(s),q=sin(s),o=1.-c;return mat3(o*a.x*a.x+c,o*a.x*a.y+a.z*q,o*a.z*a.x-a.y*q,o*a.x*a.y-a.z*q,o*a.y*a.y+c,o*a.y*a.z+a.x*q,o*a.z*a.x+a.y*q,o*a.y*a.z-a.x*q,o*a.z*a.z+c);}
+void main(){float S=aS.x,l=aS.y,r=aP.w,r2=fract(r*57.3),r3=fract(r*131.7),h=S*.88*max(.95*cos(aS.z)-.15*sin(aS.z),.1*cos(aS.z)+.8*sin(aS.z)),H=0.,sk=1.;vec2 P=aP.xy;mat3 G=mat3(1.);
+ if(aS.w>9.5){ // diam, lalu didorong hembusan dan menggelinding
+  float L=7.+6.*r2,t=uTime/L+r3*9.,k=floor(t),f=fract(t),g=smoothstep(0.,.42,f),D=.55+.5*r3,d=(k+g)*D;
+  P+=vec2(.12*(r2-.5),1.)*d;float w=fract((P.y+12.4)/26.4);P.y=w*26.4-12.4;P.x=clamp(P.x-floor((P.x+.6)/4.6)*4.6,-.6,4.);sk=smoothstep(0.,.02,w)*smoothstep(1.,.98,w);
+  float a=min(f/.42,1.);H=abs(sin(a*9.42))*.018*(1.-a)*step(f,.42);G=pt(vec3(-1.,0.,0.),d/h);}
+ float c=cos(aP.z),q=sin(aP.z),ce=cos(aS.z),se=sin(aS.z);vec3 Z=vec3(c*ce,q*ce,se),X=vec3(-q,c,0.),Y=cross(Z,X);
+ vec3 p=position;float u=0.;if(aU.z>1.5){u=clamp(-p.z,0.,1.);float n=1.-step(2.5,aU.z);p.xy+=vec2(.16*(r2-.5),.05)*l*4.*u*(1.-u);p.z=-.45-u*(l+.05);if(n<.5){float b=step(1.6,l);p.xy*=b;}}
+ else{float a=r*71.,ca=cos(a),sa=sin(a);p.xy=mat2(ca,sa,-sa,ca)*p.xy;}
+ vec3 n=aN;if(aU.z<1.5){float a=r*71.,ca=cos(a),sa=sin(a);n.xy=mat2(ca,sa,-sa,ca)*n.xy;}
+ vec3 d=G*(X*p.x+Y*p.y+Z*p.z)*S*sk;vN=G*(X*n.x+Y*n.y+Z*n.z);
+ vec2 lu=(clamp(P,vec2(-6.2,-13.3),vec2(6.5,14.4))-vec2(-6.5,-13.5))/vec2(13.5,28.6);
+ vec3 a=textureLod(lA,lu,0.).rgb,b=textureLod(lB,lu,0.).rgb;vA=a*a*RN*dot(textureLod(rA,lu,0.).rgb,vec3(1.));vB=b*b*RL*dot(textureLod(rB,lu,0.).rgb,vec3(1.));
+ vU=aU;if(aU.z<.5)vU.x+=.5*step(.5,r3);vJ=mod(aS.w,10.);vZ=(h+d.z)/S;
+${bayang ? ' vP=vec3(P+d.xy*(1.+H*6.)+vec2(.10,.06)*S,.0028);vZ=H;' : ' vP=vec3(P,h+H)+d;vP.z=max(vP.z,.003);'}
+ gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
+const jatuhF = `
+uniform sampler2D tB;uniform float uAA;varying vec3 vU,vN,vP,vA,vB;varying float vJ,vZ;
+void main(){vec3 al=vec3(.075,.11,.03);float a=1.;
+ if(vU.x>-.5&&(vU.z<1.5||vU.z>2.5)){vec4 x=texture2D(tB,vU.xy);float w=fwidth(x.a);a=clamp((x.a-.45)/max(w,.02)+.5,0.,1.);if(a<mix(.5,.02,uAA))discard;al=x.rgb*x.rgb;
+  float l=lum(al);if(vU.z>2.5)al*=vec3(.62,.62,.5);else if(vU.z<.5){vec4 t=vJ<.5?vec4(1.35,1.2,1.2,0.):vJ<1.5?vec4(1.,.58,.66,.72):vec4(1.,.90,.74,.95);al=mix(al,vec3(clamp(l*(vU.x>.5?13.:5.)+.12,0.,.9)),t.a)*t.rgb;}
+  else{vec4 t=vJ<.5?vec4(.92,.8,.8,0.):vJ<1.5?vec4(1.,.58,.66,.62):vec4(1.,.90,.76,.92);al=mix(al,vec3(clamp(l*2.6+.16,0.,.92)),t.a)*t.rgb;}}
+ vec3 N=normalize(vN);N*=dot(N,cameraPosition-vP)<0.?-1.:1.;
+ vec3 E=kena(N,vA,vB),B=kena(-N,vA,vB);gl_FragColor=vec4(keluar((al*E*1.2+al*(.3+al)*B*.35)*mix(.38,1.,smoothstep(0.,1.1,vZ))).rgb,a);}`;
+const jatuhB = `
+varying vec3 vU,vN,vP,vA,vB;varying float vJ,vZ;
+void main(){float a=vU.z<1.5?smoothstep(1.,.25,length(vU.xy))*.88:smoothstep(1.,.2,abs(vU.x))*.42;a*=exp(-vZ*22.);if(a<.01)discard;gl_FragColor=vec4(0.,0.,0.,a);}`;
 
 const daunV = `
 attribute vec4 aP,aD;attribute vec3 aLa,aLb;varying vec2 vU;varying vec3 vE,vT,vP;
@@ -624,6 +655,106 @@ function botol(isi, m, L) {
     );
 }
 
+// Satu mawar utuh, satuan = jari-jari kepala: kubah foto, kelopak luar yang menangkup, tangkai, dua daun.
+function bentukMawar() {
+  const P = [],
+    N = [],
+    U = [],
+    I = [];
+  const kisi = (a, b, f) => {
+    const o = P.length / 3;
+    for (let y = 0; y <= b; y++)
+      for (let x = 0; x <= a; x++) {
+        const [p, n, u] = f((x / a) * 2 - 1, (y / b) * 2 - 1);
+        P.push(...p);
+        N.push(...n);
+        U.push(...u);
+      }
+    for (let y = 0; y < b; y++)
+      for (let x = 0; x < a; x++) {
+        const k = o + y * (a + 1) + x;
+        I.push(k, k + 1, k + a + 2, k, k + a + 2, k + a + 1);
+      }
+  };
+  const sat = (v) => {
+    const l = Math.hypot(...v) || 1;
+    return v.map((x) => x / l);
+  };
+  kisi(6, 6, (x, y) => {
+    const r = Math.min(Math.hypot(x, y), 1.2);
+    return [
+      [x * 0.94, y * 0.94, 0.52 * (1 - r * r)],
+      sat([x * 1.1, y * 1.1, 1]),
+      [x * 0.25 + 0.25, 0.75 - y * 0.25, 0],
+    ];
+  });
+  for (let k = 0; k < 9; k++) {
+    const luar = k > 4 ? 1 : 0,
+      j = [0, 1, 2, 4, 5][k % 5];
+    kisi(4, 4, (x, y) => {
+      const t = (y + 1) / 2,
+        a = k * 2.39996 + x * (0.74 - 0.1 * luar),
+        r = 0.1 + (0.86 + 0.16 * luar) * Math.sin(t * 1.5) + 0.05 * Math.sin(x * 5 + k),
+        z = -0.55 + (0.8 - 0.22 * luar) * t ** 1.5 - 0.06 * x * x;
+      const m = 1 - t * 0.75;
+      return [
+        [Math.cos(a) * r, Math.sin(a) * r, z],
+        sat([Math.cos(a), Math.sin(a), -m]),
+        [((j % 4) + x * 0.5 + 0.5) * 0.25, (Math.floor(j / 4) + 0.5 - y * 0.5) * 0.25, 1],
+      ];
+    });
+  }
+  // mangkuk rapat di balik kelopak supaya tidak ada celah, lalu lima helai hijau di pangkal
+  kisi(9, 3, (x, y) => {
+    const t = (y + 1) / 2,
+      a = x * Math.PI,
+      r = 0.08 + 0.8 * Math.sin(t * 1.5);
+    return [
+      [Math.cos(a) * r, Math.sin(a) * r, -0.52 + 0.55 * t ** 1.5],
+      sat([Math.cos(a), Math.sin(a), t * 0.75 - 1]),
+      [(0.5 + 0.22 * Math.sin(a * 2)) * 0.25, (0.62 - 0.3 * t) * 0.25, 1],
+    ];
+  });
+  for (let k = 0; k < 5; k++)
+    kisi(2, 3, (x, y) => {
+      const t = (y + 1) / 2,
+        a = k * 1.2566 + x * 0.42 * (1 - t * 0.55),
+        r = 0.1 + 0.62 * Math.sin(t * 1.3),
+        l = t > 0.99 ? 0 : 1;
+      return [
+        [
+          Math.cos(k * 1.2566 + (a - k * 1.2566) * l) * r,
+          Math.sin(k * 1.2566 + (a - k * 1.2566) * l) * r,
+          -0.62 + 0.3 * t ** 1.6,
+        ],
+        sat([Math.cos(a), Math.sin(a), -0.8]),
+        [-1, 0, 1],
+      ];
+    });
+  kisi(5, 4, (x, y) => {
+    const a = x * Math.PI,
+      R = 0.05 + 0.13 * Math.max(0, -y - 0.5) ** 2 * 4 * 0.5;
+    return [
+      [Math.cos(a) * R, Math.sin(a) * R, -(y + 1) / 2],
+      [Math.cos(a), Math.sin(a), 0],
+      [0, 0, 2],
+    ];
+  });
+  for (const [s, u] of [
+    [1, 0.42],
+    [-1, 0.66],
+  ])
+    kisi(2, 3, (x, y) => {
+      const t = (y + 1) / 2;
+      return [
+        [s * (0.04 + 1.25 * t), 0.12 + 0.16 * Math.abs(x) + 0.25 * t * (1 - t), -u + x * 0.13 + t * 0.06],
+        sat([-s * 0.3 * (1 - 2 * t), 1, 0.25 * x]),
+        [0.5 + (x * 0.5 + 0.5 + (s > 0 ? 1 : 0)) * 0.25, 0.25 + (0.5 - y * 0.5) * 0.25, 3],
+      ];
+    });
+  return [P, N, U, I];
+}
+
 // ---------- pasang ----------
 export async function pasang({ sc, J, tx, tekstur, petak }) {
   for (const o of petak)
@@ -765,20 +896,21 @@ export async function pasang({ sc, J, tx, tekstur, petak }) {
     uK,
     tepi,
   );
+  const opsiB = {
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+  };
   const mB = buat(
     kelopakV(true)
       .replaceAll('*RN', '*' + konst.RN)
       .replaceAll('*RL', '*' + konst.RL),
     bayangF,
     uK,
-    {
-      side: T.DoubleSide,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -2,
-    },
+    opsiB,
   );
   for (const j of jalur) {
     j.o = taruh(j.dekat, mK, 0.5);
@@ -849,6 +981,65 @@ export async function pasang({ sc, J, tx, tekstur, petak }) {
       }
     }
     pasangkan(helai(2), daunV, daunF);
+  }
+
+  // --- mawar utuh di lantai ---
+  {
+    const Q = [];
+    const boleh = (x, y) =>
+      x > -5.6 &&
+      x < 6.2 &&
+      y > -12.6 &&
+      y < 14.2 &&
+      !J.halang.some((h) => Math.hypot(h[0] - x, h[1] - y) < Math.min(h[2], 0.4) + 0.06) &&
+      !Q.some((q) => Math.hypot(q[0] - x, q[1] - y) < 0.13);
+    const tambah = (x, y, w, angin) => {
+      const S = 0.04 + 0.012 * ac(),
+        l = !angin && ac() < 0.45 ? 2.4 + 2.2 * ac() : 0.35,
+        e = l > 1 ? Math.asin((0.8 * S - 0.004) / ((0.5 + l) * S)) : 0.1 + 0.75 * ac();
+      Q.push([x, y, ac() * PI2, ac(), S, l, e, w + (angin ? 10 : 0)]);
+    };
+    const warna = () => (ac() < 0.7 ? 0 : ac() < 0.6 ? 1 : 2);
+    for (let c = 0; Q.length < 44 && c < 900; c++) {
+      const k = ac(),
+        q = pusat[Math.floor(ac() * pusat.length)];
+      const [x, y] =
+        k < 0.3 ? [-1.5 + ac() * 6.6, -11 + ac() * 24] : [q[0] + gauss() * q[2] * 0.9, q[1] + gauss() * q[3] * 0.8];
+      if (boleh(x, y)) tambah(x, y, warna(), false);
+    }
+    for (let i = 0; i < 9; i++) tambah(-0.4 + ac() * 4.2, -12 + (26 * (i + ac())) / 9, warna(), true);
+    const jadi = (P, N, U, I) => {
+      const g = new T.InstancedBufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+      g.setAttribute('aN', new T.Float32BufferAttribute(N, 3));
+      g.setAttribute('aU', new T.Float32BufferAttribute(U, 3));
+      g.setIndex(I);
+      g.setAttribute('aP', new T.InstancedBufferAttribute(new Float32Array(Q.flatMap((q) => q.slice(0, 4))), 4));
+      g.setAttribute('aS', new T.InstancedBufferAttribute(new Float32Array(Q.flatMap((q) => q.slice(4))), 4));
+      return g;
+    };
+    const isi = (b) =>
+      jatuhV(b)
+        .replaceAll('*RN', '*' + konst.RN)
+        .replaceAll('*RL', '*' + konst.RL);
+    taruh(jadi(...bentukMawar()), buat(isi(false), jatuhF, uK, tepi), 0.5);
+    // bayangan: cakram di bawah kepala dan pita di bawah tangkai
+    const c = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+    taruh(
+      jadi(
+        [...c.flatMap(([x, y]) => [x * 1.25, 0, y * 1.25]), ...c.flatMap(([x, y]) => [x * 0.16, 0, -(y + 1) / 2])],
+        Array(8).fill([0, 1, 0]).flat(),
+        [...c.flatMap(([x, y]) => [x, y, 1]), ...c.flatMap(([x, y]) => [x, y, 2])],
+        [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+      ),
+      buat(isi(true), jatuhB, uK, opsiB),
+      1.5,
+    );
   }
 
   // --- minuman ---
