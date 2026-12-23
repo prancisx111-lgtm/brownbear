@@ -21,29 +21,86 @@ mkdirSync('hasil', { recursive: true });
 const berat = ukuran('dist');
 uji('ukuran unduhan', berat < BATAS_UNDUH, `${(berat / 1e6).toFixed(1)} MB`);
 
+// HP tegak dulu, lalu diputar mendatar seperti pemain sungguhan
 const { hal, masalah, siap, tutup } = await buka({
   lebar: 360,
-  tinggi: 640,
+  tinggi: 800,
   sentuh: true,
   hash: 'v=0&q=hemat&noaa=1&s=.5',
 });
+const sentuh = await hal.context().newCDPSession(hal);
+const jari = (type, ...titik) =>
+  sentuh.send('Input.dispatchTouchEvent', { type, touchPoints: titik.map(([id, x, y]) => ({ id, x, y })) });
+// menunggu sampai tombol muncul (atau hilang), karena mesin tes ini lambat menggambar
+const tampak = (id, ya = true) =>
+  hal
+    .waitForFunction(
+      ([id, ya]) => (getComputedStyle(document.querySelector(id)).visibility === 'visible') === ya,
+      [id, ya],
+      {
+        timeout: 15_000,
+      },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
+const hilang = (id) => tampak(id, false);
+const foto = (n) => hal.screenshot({ path: `hasil/cek-${n}.png`, timeout: 90_000 });
 try {
   uji('tempat terbuka', typeof siap === 'object' && siap.gl === 0, JSON.stringify(siap));
   uji('jumlah segitiga', siap.tri > 1e5 && siap.tri < BATAS_SEGITIGA, `${siap.tri}`);
-  const posisi = () => hal.evaluate(() => window.teras.info().p);
-  await hal.click('text=Kafe');
+  await hal.waitForTimeout(1200);
+  uji('kartu muncul saat tegak', (await tampak('#masuk')) && (await hilang('#menu')));
+  await foto('tegak');
+
+  await hal.tap('#masuk');
+  await hal.waitForTimeout(800);
+  uji('layar penuh menyala', await hal.evaluate(() => !!document.fullscreenElement));
+  // jendela layar penuh tidak bisa diubah ukurannya, jadi keluar dulu baru diputar
+  await hal.evaluate(() => document.exitFullscreen());
+  await hal.waitForTimeout(500);
+  uji('kartu kembali bila keluar saat tegak', await tampak('#masuk'));
+  await hal.setViewportSize({ width: 800, height: 360 });
+  await hal.waitForTimeout(1500);
+  uji('masuk setelah mendatar', (await tampak('#menu')) && (await hilang('#masuk')));
+
+  await hal.tap('#menu');
+  await tampak('#panel');
+  await foto('menu');
+  await hal.tap('text=Kafe');
+  uji('menu tertutup setelah memilih', await hilang('#panel'));
   await hal.waitForTimeout(4000);
-  const a = await posisi();
-  await hal.keyboard.down('KeyS');
+  const info = () => hal.evaluate(() => window.teras.info());
+  const a = await info();
+  // jempol kiri mendorong tuas, jempol kanan menggeser pandangan, bersamaan
+  await jari('touchStart', [1, 150, 230]);
+  await jari('touchStart', [1, 150, 230], [2, 560, 180]);
+  await jari('touchMove', [1, 150, 280], [2, 520, 180]);
+  await jari('touchMove', [1, 150, 285], [2, 470, 180]);
   await hal.waitForTimeout(3000);
-  await hal.keyboard.up('KeyS');
-  const b = await posisi();
-  const jarak = Math.hypot(a[0] - b[0], a[1] - b[1]);
-  uji('berjalan', jarak > 0.3, `${jarak.toFixed(2)} m`);
+  await foto('jalan');
+  await jari('touchEnd');
+  await hal.waitForTimeout(500);
+  const b = await info();
+  const jarak = Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1]);
+  uji('jalan dengan jempol kiri', jarak > 0.3, `${jarak.toFixed(2)} m`);
+  uji('melihat dengan jempol kanan', Math.abs(a.arah - b.arah) > 0.1, `${(a.arah - b.arah).toFixed(2)} rad`);
+  await hal.waitForTimeout(1500);
+  const c = await info();
+  uji('berhenti saat dilepas', Math.hypot(c.p[0] - b.p[0], c.p[1] - b.p[1]) < 0.4);
+
+  await hal.tap('#menu');
+  await tampak('#panel');
   const sebelum = await hal.textContent('#mutu');
-  await hal.click('#mutu');
+  await hal.tap('#mutu');
   uji('tombol mutu', (await hal.textContent('#mutu')) !== sebelum);
-  await hal.screenshot({ path: 'hasil/cek.png', timeout: 90_000 });
+  await hal.tap('#ui0');
+  await hal.waitForTimeout(700);
+  uji('sembunyikan tombol', (await tampak('#menu')) && (await hilang('#joy')) && (await hilang('#fps')));
+  await hal.tap('#menu');
+  await hal.waitForTimeout(700);
+  uji('tombol kembali', await tampak('#joy'));
   uji('tanpa error', masalah.length === 0, masalah.slice(0, 3).join(' | ').slice(0, 400));
 } finally {
   await tutup();

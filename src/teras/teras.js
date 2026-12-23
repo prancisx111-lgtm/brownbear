@@ -336,7 +336,7 @@ const PV = [
       t.yaw += dy;
       t.pit = p;
       t.f = v[3];
-      document.querySelectorAll('#pv button:not(#tur)').forEach((b, j) => b.classList.toggle('on', j === i));
+      document.querySelectorAll('#pv button').forEach((b, j) => b.classList.toggle('on', j === i));
       if (cepat) {
         s.p.copy(t.p);
         s.yaw = t.yaw;
@@ -420,10 +420,17 @@ const PV = [
       },
       { passive: false },
     );
-    const jj = $('#joy');
-    jj.addEventListener('pointerdown', (e) => {
-      jj.setPointerCapture(e.pointerId);
+    // tuas pindah ke tempat jempol menyentuh, lalu kembali saat dilepas
+    const jz = $('#jz'),
+      jj = $('#joy'),
+      R = 56;
+    jz.addEventListener('pointerdown', (e) => {
+      if (joy.id !== null) return;
+      jz.setPointerCapture(e.pointerId);
       joy.id = e.pointerId;
+      joy.o = [Math.max(e.clientX, R + 8), Math.min(e.clientY, innerHeight - R - 8)];
+      jj.style.cssText = `left:${joy.o[0] - R}px;top:${joy.o[1] - R}px;bottom:auto`;
+      $('#petunjuk').classList.add('pudar');
       if (tur) {
         tur = false;
         t.p.copy(s.p);
@@ -436,22 +443,22 @@ const PV = [
     });
     const gj = (e) => {
       if (joy.id !== e.pointerId) return;
-      const r = jj.getBoundingClientRect();
-      const x = ((e.clientX - r.x) / r.width) * 2 - 1,
-        y = ((e.clientY - r.y) / r.height) * 2 - 1;
+      const x = (e.clientX - joy.o[0]) / R,
+        y = (e.clientY - joy.o[1]) / R;
       const l = Math.max(1, Math.hypot(x, y));
       joy.x = x / l;
       joy.y = -y / l;
-      $('#joy i').style.transform = `translate(${joy.x * 30}px,${-joy.y * 30}px)`;
+      $('#joy i').style.transform = `translate(${joy.x * 34}px,${-joy.y * 34}px)`;
     };
-    jj.addEventListener('pointermove', gj);
-    const jl = () => {
+    jz.addEventListener('pointermove', gj);
+    const jl = (e) => {
+      if (joy.id !== e.pointerId) return;
       joy.id = null;
       joy.x = joy.y = 0;
-      $('#joy i').style.transform = '';
+      jj.style.cssText = $('#joy i').style.transform = '';
     };
-    jj.addEventListener('pointerup', jl);
-    jj.addEventListener('pointercancel', jl);
+    jz.addEventListener('pointerup', jl);
+    jz.addEventListener('pointercancel', jl);
     addEventListener('keydown', (e) => {
       key[e.code] = 1;
       if (tur && /Key[WASD]|Arrow/.test(e.code)) {
@@ -470,7 +477,7 @@ const PV = [
     $('#waktu').oninput = (e) => (wt = +e.target.value);
     function ui() {
       $('#tur').classList.toggle('on', tur);
-      if (tur) document.querySelectorAll('#pv button:not(#tur)').forEach((b) => b.classList.remove('on'));
+      if (tur) document.querySelectorAll('#pv button').forEach((b) => b.classList.remove('on'));
     }
     $('#tur').onclick = () => {
       tur = !tur;
@@ -488,7 +495,6 @@ const PV = [
       const k = Object.keys(K);
       setMutu(k[(k.indexOf(mutu) + 1) % 3]);
     };
-    $('#ui0').onclick = () => document.body.classList.toggle('bersih');
     setMutu(H.get('q') || (HP ? 'sedang' : 'tinggi'));
     addEventListener('resize', ukur);
     ke(+(H.get('v') || 0), true);
@@ -601,8 +607,7 @@ const PV = [
       if (ft > 1) {
         fps = fr / ft;
         fr = ft = 0;
-        $('#fps').textContent =
-          Math.round(fps) + ' fps' + (innerWidth > 560 ? ' · ' + ((tri / 1000) | 0) + ' ribu segitiga' : '');
+        $('#fps').textContent = Math.round(fps) + ' fps' + (!HP ? ' · ' + ((tri / 1000) | 0) + ' ribu segitiga' : '');
         if (!pilih && !H.has('q') && fps < 25) {
           if (++low >= 3) {
             low = 0;
@@ -717,7 +722,7 @@ const PV = [
         t.pit = b;
         t.f = f;
       },
-      info: () => ({ tri, calls: rd.info.render.calls, mutu, fps, p: s.p.toArray() }),
+      info: () => ({ tri, calls: rd.info.render.calls, mutu, fps, p: s.p.toArray(), arah: s.yaw }),
     };
     document.body.classList.add('siap');
     if (H.has('diam')) {
