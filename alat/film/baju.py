@@ -477,6 +477,9 @@ class Badan:
             rr = r0 + pas + pf * (1 + 0.35 * atas) + gl
             P[i] = cc + rr[:, None] * (np.cos(ph)[:, None] * a + np.sin(ph)[:, None] * b)
             P[i, :, 2] -= turun * pf
+        # tutup lubang bahu ke arah badan
+        c = P[0].mean(0)
+        P = np.concatenate([[c + (P[0] - c) * k - d1 * g for k, g in ((0.35, 0.012), (0.72, 0.010), (0.93, 0.004))], P])
         V, F, uv = jala(P, True)
         if (normal(V, F) * (V - P.mean(1).repeat(kolom, 0))).sum(1).mean() < 0:
             F = F[:, ::-1]
@@ -499,5 +502,8 @@ class Badan:
             q = T[(np.abs(T[:, 2] - z) < 0.012) & (np.hypot(T[:, 0], T[:, 1] - y) < 0.078)]
             y = (q[:, 1].min() + q[:, 1].max()) / 2
             r = np.minimum(((q[:, :2] - [0, y]) @ A).max(0), 0.074) + jarak + condong * t
+            if not buka:
+                for _ in range(6):
+                    r = (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4
             P[i] = np.stack([r * np.sin(th), y - r * np.cos(th), z - miring * np.cos(th)], -1)
         return P

@@ -10,7 +10,7 @@ on:
         default: "1280"
       sampel:
         description: Sampel per titik, makin besar makin bersih dan makin lama
-        default: "16"
+        default: "20"
 
 permissions:
   contents: read
@@ -46,6 +46,9 @@ jobs:
       - name: Susun bentuk
         run: |
           alat/semua.sh bentuk
+          # tokoh, baju, dan rekaman gerak hasil alat/film/rakit.py
+          mkdir -p .kerja/film
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/bahan-film/tokoh.tar.gz" | tar xz -C .kerja/film
           curl -fsSL --retry 3 -o .kerja/Italiana-Regular.ttf https://github.com/google/fonts/raw/main/ofl/italiana/Italiana-Regular.ttf
       - uses: actions/upload-artifact@v7
         with:
@@ -55,6 +58,7 @@ jobs:
             .kerja/langit.npy
             .kerja/langit_bl.hdr
             .kerja/Italiana-Regular.ttf
+            .kerja/film
           retention-days: 1
           compression-level: 1
 
@@ -85,10 +89,11 @@ jobs:
           MESIN: ${{ matrix.mesin }}
         run: |
           python3 -m pip install -q --target "$KERJA/py" -r alat/requirements.txt &
-          FRAME=$(seq -s, "$MESIN" 20 527)
+          wait
+          FRAME=$(python3 alat/film/bagi.py "$MESIN" 20)
+          python3 alat/film/gerakkan.py "$FRAME"
           LD_LIBRARY_PATH="$KERJA/pustaka" "$KERJA/blender/blender" -b --factory-startup --python-exit-code 1 \
             -P alat/film/adegan.py -- "$LEBAR" "$SAMPEL" "$FRAME" | grep -E '##|rror:|line [0-9]'
-          wait
           python3 alat/film/pasca.py "$LEBAR" "$FRAME"
       - uses: actions/upload-artifact@v7
         with:

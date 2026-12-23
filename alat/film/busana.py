@@ -139,7 +139,15 @@ def dasar_pria(B, rompi, celana):
     )
     dada = (B.lengan < 0.7) & (B.V[:, 2] > zw - 0.12)
     X.append(
-        pas(B, "kemeja", "kemeja", dada & (B.V[:, 2] > zb - 0.15), 0.004, lambda V, W: V[:, 2] - zn - 0.045, licin=6)
+        pas(
+            B,
+            "kemeja",
+            "kemeja",
+            dada & (B.V[:, 2] > zb - 0.15),
+            0.004,
+            lambda V, W: np.maximum(V[:, 2] - zn - 0.045, (lengan_dari(B, W) - 0.25) * 0.3),
+            licin=6,
+        )
     )
     v = lambda V: np.where(V[:, 1] < B.pusat(zw), np.abs(V[:, 0]) - 0.012 - 0.36 * (V[:, 2] - (zb - 0.075)), -1)
 
@@ -383,7 +391,7 @@ def topi_bulat(B):
     return X
 
 
-def janggut(B, benih=0, n=5200, panjang=0.013, kumis=True):
+def janggut(B, benih=0, n=15000, panjang=0.0105, kumis=True):
     """Janggut dan kumis pendek dari helai pipih di rahang, dagu, dan atas bibir."""
     V, F, W, G = B.D["badan"]
     V = V.astype("f8")
@@ -422,14 +430,14 @@ def janggut(B, benih=0, n=5200, panjang=0.013, kumis=True):
         m[:, None],
         np.stack([sx * 0.9, 0 * sx, -0.45 + 0 * sx], 1),
         np.stack([0.25 * sx, 0.1 + 0 * sx, -1.0 + 0 * sx], 1),
-    ) + g.normal(0, 0.28, (n, 3))
+    ) + g.normal(0, 0.17, (n, 3))
     L = (panjang * np.where(m, 0.95, 0.75 + 0.55 * halus(np.abs(P[:, 0]), 0.045, 0.0)) * g.uniform(0.6, 1.25, n))[
         :, None
     ]
     s = np.cross(N, turun)
     s /= np.linalg.norm(s, axis=1)[:, None]
     Q = np.stack([P + N * L * h * (0.55 - 0.25 * h) + turun * L * 0.8 * h**1.25 for h in (0, 0.5, 1.0)], 1)
-    w = np.array([0.00042, 0.00036, 0.00008])[None, :, None] * s[:, None]
+    w = np.array([0.00021, 0.00018, 0.00005])[None, :, None] * s[:, None]
     vv = np.stack([Q - w, Q + w], 2).reshape(-1, 3)
     I = np.arange(n)[:, None] * 6 + np.array([[0, 1, 3, 2, 2, 3, 5, 4]])
     return Bagian(
@@ -574,7 +582,7 @@ def pria2(D):
                 bentuk=(44, 12),
             )
         )
-    X += topi_bulat(B) + sepatu(B, "kulit_cokelat") + [janggut(B, 2, 2600, 0.010, True)]
+    X += topi_bulat(B) + sepatu(B, "kulit_cokelat") + [janggut(B, 2, 9000, 0.0055, True)]
     return B, X
 
 
@@ -617,9 +625,21 @@ def tulang_korset(B, X, xs, bahan):
 def kalung(B, bahan, permata):
     P = B.cincin_leher(0.018, 0.045, 0.002, miring=0.004)
     v, f, u = jala(P, True)
-    X = [Bagian("kalung", v, f, B.kaku(len(v), "neck_01"), bahan, u, tebal=0.001)]
-    c = P[2, 0] + (0, -0.004, 0)
-    X.append(Bagian("bros", *bola(c, (0.012, 0.005, 0.015), 14, 8)[:2], B.kaku(14 * 8, "neck_01"), permata, haluskan=0))
+    X = [
+        Bagian(
+            "kalung", v, f, B.kaku(len(v), "neck_01") * 0.75 + B.kaku(len(v), "spine_03") * 0.25, bahan, u, tebal=0.001
+        )
+    ]
+    c = P[0, 0] + (0, -0.005, -0.012)
+    X.append(
+        Bagian(
+            "bros",
+            *bola(c, (0.012, 0.005, 0.015), 14, 8)[:2],
+            B.kaku(14 * 8, "neck_01") * 0.6 + B.kaku(14 * 8, "spine_03") * 0.4,
+            permata,
+            haluskan=0,
+        )
+    )
     X.append(
         Bagian(
             "bros_emas",
@@ -637,7 +657,7 @@ def kalung(B, bahan, permata):
                 5,
                 True,
             )[:2],
-            B.kaku(105, "neck_01"),
+            B.kaku(105, "neck_01") * 0.6 + B.kaku(105, "spine_03") * 0.4,
             "emas",
             haluskan=0,
         )
@@ -858,9 +878,11 @@ def wanita2(D):
         u = np.stack([np.tile(th * 0.36, 8), np.repeat(np.linspace(0, 1, 8), 120)], 1)
         W = B.bobot(np.tile(P[0], (8, 1)) * (0.9, 1, 1), arm=False) * 0.55 + B.bobot(np.tile(P[1], (8, 1))) * 0.45
         X.append(Bagian(f"bertha{l}", v, f, W, bh, u, haluskan=0 if l == 0 else 1))
+    renda_atas = X[-1]
     for i in range(5):
         a = (i - 2) * 0.30
-        q = X[-1].V[:120][int(round(a / TAU * 120)) % 120]
+        ip = int(round(a / TAU * 120)) % 120
+        q = renda_atas.V[ip]
         v, f, u = mawar(
             q + (0.022 * math.sin(a), -0.022 * math.cos(a), 0.004),
             (math.sin(a), -math.cos(a), 0.45),
@@ -872,7 +894,7 @@ def wanita2(D):
                 f"mawar_dada{i}",
                 v,
                 f,
-                np.tile(B.bobot(q[None], arm=False), (len(v), 1)),
+                np.tile(renda_atas.W[ip], (len(v), 1)),
                 "mawar_krem" if i % 2 else "mawar",
                 u,
                 haluskan=0,
@@ -901,8 +923,28 @@ def wanita2(D):
     a = np.arctan2(V[:, 0], -(V[:, 1] - B.pusat(B.zh)))
     t = np.clip((B.zw - V[:, 2]) / B.zw, 0, 1)
     f = (0.10 + 1.05 * t**0.75) - np.abs(a)
-    Vp, F, W, uv, jp = potong(V, r.F, f * 0.2, r.W, r.uv, r.jepit[:, None])
-    X.append(Bagian("rok_luar", Vp, F, W, "gaun_biru", uv, jp[:, 0], kain="satin", tebal=0.0014, haluskan=0))
+    m, n = r.sifat["bentuk"]
+    rc = np.stack([np.repeat(np.arange(m), n), np.tile(np.arange(n), m)], 1).astype(float)
+    Vp, F, W, uv, jp, rc = potong(V, r.F, f * 0.2, r.W, r.uv, r.jepit[:, None], rc)
+    # simulasi memakai kisi utuh, potongannya ikut lewat rc (baris, kolom)
+    kisi = (V, r.W, r.jepit)
+    X.append(
+        Bagian(
+            "rok_luar",
+            Vp,
+            F,
+            W,
+            "gaun_biru",
+            uv,
+            jp[:, 0],
+            kain="satin",
+            tebal=0.0014,
+            haluskan=0,
+            bentuk=(m, n),
+            kisi=kisi,
+            rc=rc,
+        )
+    )
     X += kalung(B, "satin_gading", "safir") + anting(B, "safir")
     # mawar dan sisir emas di rambut
     c, rx, ry = lingkar_kepala(B, B.puncak - 0.045, 0.016)

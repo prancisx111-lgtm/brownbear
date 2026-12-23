@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import imageio_ffmpeg
 from jalur import KERJA
-from kamera import FPS, JUMLAH
+from panggung import FPS, JUMLAH
 
 kurang = [f for f in range(JUMLAH) if not os.path.exists(f"{KERJA}film/f_{f:04d}.png")]
 if kurang:

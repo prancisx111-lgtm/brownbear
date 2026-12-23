@@ -41,20 +41,33 @@ ORANG = {
         makro=dict(gender=0.0, age=0.48, muscle=0.45, weight=0.42, proportions=0.95, height=0.6, **WANITA),
         kulit="young_caucasian_female2",
         rambut="rehmanpolanski_hair_bun_brown",
-        alis="eyebrow010",
+        alis="eyebrow001",
         mata="brown",
         ubah={"head/head-oval": 0.6, "cheek/?-cheek-bones-incr": 0.6, "mouth/mouth-lowerlip-volume-incr": 0.35}
         | {"mouth/mouth-upperlip-volume-incr": 0.3, "torso/measure-waist-circ-decr": 0.75, "nose/nose-width2-decr": 0.3}
-        | {"nose/nose-point-up": 0.2, "eyes/?-eye-scale-incr": 0.2, "chin/chin-width-decr": 0.3},
+        | {
+            "nose/nose-point-up": 0.2,
+            "eyebrows/eyebrows-angle-up": 0.45,
+            "mouth/mouth-angles-up": 0.35,
+            "eyes/?-eye-scale-incr": 0.35,
+            "chin/chin-width-decr": 0.3,
+        },
     ),
     "wanita2": dict(
         makro=dict(gender=0.0, age=0.46, muscle=0.45, weight=0.44, proportions=0.9, height=0.5, **WANITA),
         kulit="young_caucasian_female",
         rambut="rehmanpolanski_hair_bun_brown",
-        alis="eyebrow006",
+        alis="eyebrow008",
         mata="blue",
         ubah={"head/head-oval": 0.3, "head/head-diamond": 0.3, "mouth/mouth-lowerlip-volume-incr": 0.3}
-        | {"torso/measure-waist-circ-decr": 0.7, "nose/nose-curve-concave": 0.25, "chin/chin-width-decr": 0.25},
+        | {
+            "torso/measure-waist-circ-decr": 0.7,
+            "nose/nose-curve-concave": 0.25,
+            "eyebrows/eyebrows-angle-up": 0.5,
+            "mouth/mouth-angles-up": 0.4,
+            "eyes/?-eye-scale-incr": 0.3,
+            "chin/chin-width-decr": 0.25,
+        },
     ),
 }
 

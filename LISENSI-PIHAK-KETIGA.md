@@ -10,7 +10,10 @@
 | Label botol dan tatakan gelas, dari [poster Bières de la Meuse](https://commons.wikimedia.org/wiki/File:BIERES_DE_LA_MEUSE_BRASSERIES_A_SEVRES_S_%26_O._%26_BAR-LE-DUC._AFF1393.jpg) | Wikimedia Commons | CC0 |
 | Huruf judul (`public/huruf/judul.woff2`), turunan dari Federo, dan papan nama kafe | Cyreal | [OFL 1.1](public/huruf/OFL-Federo.txt) |
 | Tulisan di papan menu, dari huruf Tangerine | Toshi Omagari | [OFL 1.1](docs/OFL-Tangerine.txt) |
+| Tubuh, kulit, mata, alis, dan rambut tokoh film pembuka | [MakeHuman](https://static.makehumancommunity.org/assets/assetpacks.html) | CC0 |
+| Rekaman gerak tokoh film pembuka | [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu), dibuat dengan dana NSF EIA-0196217 | Bebas dipakai, datanya sendiri tidak boleh dijual |
+| Huruf judul film pembuka, Italiana | Santiago Orozco | [OFL 1.1](https://github.com/google/fonts/blob/main/ofl/italiana/OFL.txt) |
 | [three.js](https://github.com/mrdoob/three.js) | three.js authors | MIT |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | Arseny Kapoulkine | MIT |
 
-Daftar lengkap aset yang diunduh ada di [`alat/unduh_aset.py`](alat/unduh_aset.py). Bangunan, kafe, pagar, meja, kursi, dan kota dibuat sendiri lewat kode di folder `alat/`.
+Daftar lengkap aset yang diunduh ada di [`alat/unduh_aset.py`](alat/unduh_aset.py). Bangunan, kafe, pagar, meja, kursi, kota, dan baju tokoh dibuat sendiri lewat kode di folder `alat/`.

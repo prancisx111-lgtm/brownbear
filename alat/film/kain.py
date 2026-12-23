@@ -8,17 +8,17 @@ TEKS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tekstur/")
 
 # warna dasar, kasar, logam, sheen, warna sheen, coat
 POLOS = {
-    "wol_hitam": ((0.018, 0.017, 0.021), 0.85, 0, 0.5, (0.30, 0.27, 0.32), 0),
+    "wol_hitam": ((0.013, 0.012, 0.016), 0.88, 0, 0.16, (0.22, 0.22, 0.28), 0),
     "wol_abu": ((0.10, 0.095, 0.095), 0.85, 0, 0.4, (0.4, 0.38, 0.36), 0),
     "wol_hijau": ((0.014, 0.044, 0.034), 0.82, 0, 0.6, (0.25, 0.45, 0.36), 0),
-    "satin_hitam": ((0.014, 0.013, 0.017), 0.30, 0, 0.1, (0.4, 0.4, 0.5), 0.15),
-    "satin_merah": ((0.17, 0.004, 0.012), 0.38, 0, 0.25, (1, 0.35, 0.35), 0.1),
-    "satin_biru": ((0.012, 0.030, 0.11), 0.38, 0, 0.25, (0.4, 0.55, 1), 0.1),
+    "satin_hitam": ((0.014, 0.013, 0.017), 0.42, 0, 0.1, (0.4, 0.4, 0.5), 0),
+    "satin_merah": ((0.17, 0.004, 0.012), 0.46, 0, 0.35, (1, 0.35, 0.35), 0),
+    "satin_biru": ((0.012, 0.030, 0.11), 0.46, 0, 0.35, (0.4, 0.55, 1), 0),
     "satin_gading": ((0.70, 0.60, 0.46), 0.36, 0, 0.2, (1, 0.95, 0.85), 0.05),
     "kemeja": ((0.78, 0.75, 0.70), 0.65, 0, 0.2, (1, 1, 1), 0),
     "beludru_topi": ((0.016, 0.014, 0.018), 0.42, 0, 0.9, (0.45, 0.42, 0.5), 0.12),
     "beludru_hitam": ((0.012, 0.010, 0.013), 0.8, 0, 1.0, (0.42, 0.36, 0.42), 0),
-    "beludru_merah": ((0.085, 0.003, 0.008), 0.85, 0, 0.7, (0.7, 0.10, 0.12), 0),
+    "beludru_merah": ((0.085, 0.003, 0.008), 0.85, 0, 0.35, (0.6, 0.08, 0.10), 0),
     "felt_cokelat": ((0.085, 0.045, 0.026), 0.85, 0, 0.7, (0.6, 0.42, 0.3), 0),
     "syal": ((0.13, 0.006, 0.016), 0.88, 0, 0.8, (0.9, 0.35, 0.35), 0),
     "kulit_hitam": ((0.012, 0.011, 0.012), 0.22, 0, 0, (1, 1, 1), 0.6),
@@ -130,19 +130,24 @@ def bahan(nama):
             Coat_Roughness=0.12,
         )
         if nama.startswith(("wol", "syal", "felt")):
-            v = n("TexNoise", n.uv(260, 260), None, 1.0, 3.0)
+            v = n("TexNoise", n.uv(420, 420), None, 1.0, 2.0)
             n.set(
                 Base_Color=n.campur(
                     n("MapRange", v, 0.35, 0.65, 0.0, 1.0),
-                    tuple(x * 0.62 for x in w),
-                    tuple(min(1, x * 1.55 + 0.004) for x in w),
+                    tuple(x * 0.78 for x in w),
+                    tuple(min(1, x * 1.25 + 0.002) for x in w),
                 ),
                 Normal=n.anyam(0.5, 700),
             )
         elif nama.startswith(("satin", "kemeja", "sarung")):
             n.set(Normal=n.anyam(0.16))
-            if nama.startswith("satin"):
-                n.set(Anisotropic=0.55)
+            if nama.startswith("satin"):  # kerut halus kain satin
+                k = n("TexNoise", n.uv(9, 22), None, 1.0, 3.0)
+                g = n.t.nodes.new("ShaderNodeBump")
+                g.inputs["Strength"].default_value, g.inputs["Distance"].default_value = 0.55, 0.006
+                n.t.links.new(k, g.inputs["Height"])
+                n.t.links.new(n.anyam(0.2), g.inputs["Normal"])
+                n.set(Normal=g.outputs[0], Specular_IOR_Level=0.42)
         if nama.startswith(("mawar", "bulu")):
             n.set(Subsurface_Weight=0.35, Subsurface_Radius=(0.02, 0.008, 0.006), Subsurface_Scale=0.4)
     elif nama in BROKAT:
