@@ -1,0 +1,119 @@
+name: Film pembuka
+
+# Render film pembuka (alat/film). Dijalankan manual.
+# Memakai simpanan Blender dan aset dari "Hitung cahaya". Hasilnya artifact "film".
+on:
+  workflow_dispatch:
+    inputs:
+      lebar:
+        description: Lebar gambar
+        default: "1280"
+      sampel:
+        description: Sampel per titik, makin besar makin bersih dan makin lama
+        default: "16"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film
+
+env:
+  KERJA: ${{ github.workspace }}/.kerja
+  PYTHONPATH: ${{ github.workspace }}/.kerja/py
+
+jobs:
+  bentuk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .kerja/blender
+            .kerja/pustaka
+          key: blender-${{ hashFiles('alat/unduh.sh') }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .kerja/*
+            !.kerja/blender
+            !.kerja/pustaka
+          key: aset2-${{ hashFiles('alat/unduh_aset.py', 'alat/requirements.txt') }}
+          fail-on-cache-miss: true
+      - name: Susun bentuk
+        run: |
+          alat/semua.sh bentuk
+          curl -fsSL --retry 3 -o .kerja/Italiana-Regular.ttf https://github.com/google/fonts/raw/main/ofl/italiana/Italiana-Regular.ttf
+      - uses: actions/upload-artifact@v7
+        with:
+          name: film-bentuk
+          path: |
+            .kerja/geo.npz
+            .kerja/langit.npy
+            .kerja/langit_bl.hdr
+            .kerja/Italiana-Regular.ttf
+          retention-days: 1
+          compression-level: 1
+
+  gambar:
+    needs: bentuk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        mesin: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: film-bentuk
+          path: .kerja
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .kerja/blender
+            .kerja/pustaka
+          key: blender-${{ hashFiles('alat/unduh.sh') }}
+          fail-on-cache-miss: true
+      - name: Render
+        env:
+          LEBAR: ${{ inputs.lebar }}
+          SAMPEL: ${{ inputs.sampel }}
+          MESIN: ${{ matrix.mesin }}
+        run: |
+          python3 -m pip install -q --target "$KERJA/py" -r alat/requirements.txt &
+          FRAME=$(seq -s, "$MESIN" 20 527)
+          LD_LIBRARY_PATH="$KERJA/pustaka" "$KERJA/blender/blender" -b --factory-startup --python-exit-code 1 \
+            -P alat/film/adegan.py -- "$LEBAR" "$SAMPEL" "$FRAME" | grep -E '##|rror:|line [0-9]'
+          wait
+          python3 alat/film/pasca.py "$LEBAR" "$FRAME"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: film-gambar-${{ matrix.mesin }}
+          path: .kerja/film/f_*.png
+          retention-days: 1
+          compression-level: 0
+
+  video:
+    needs: gambar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: film-gambar-*
+          path: .kerja/film
+          merge-multiple: true
+      - run: |
+          python3 -m pip install -q --target "$KERJA/py" imageio-ffmpeg numpy
+          mkdir hasil
+          python3 alat/film/video.py hasil/film.mp4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: film
+          path: hasil
+          retention-days: 14
