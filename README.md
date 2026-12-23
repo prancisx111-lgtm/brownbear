@@ -1,4 +1,4 @@
-# Brownbear: Nocturne 27
+# BrownBear: Godfather
 
 [![Periksa](https://github.com/prancisx111-lgtm/brownbear/actions/workflows/periksa.yml/badge.svg)](https://github.com/prancisx111-lgtm/brownbear/actions/workflows/periksa.yml)
 
