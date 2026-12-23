@@ -1,0 +1,42 @@
+name: Periksa
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: periksa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  periksa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Format dan tipe
+        run: npm run periksa
+      - name: Build
+        run: npm run build
+      - name: Pasang browser
+        run: npx playwright-core install --with-deps --only-shell chromium
+      - name: Buka game dan coba tombolnya
+        run: npm run cek
+      - name: Foto
+        run: npm run foto -- 1280x720 tinggi 0:0.45 1:0.75 3:0.15
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hasil-periksa
+          path: hasil
+          retention-days: 7

@@ -1,0 +1,22 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>%JUDUL%</title><meta name="description" content="Game 3D di browser tentang kota Belle Époque yang kehilangan bunyinya.">
+<style>@font-face{font-family:Judul;src:url(huruf/judul.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}html,body{height:100%;overflow:hidden;background:#17131a;color:#f3e6cf;font:14px/1.4 system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 95% at 50% 46%,transparent 52%,rgba(16,8,18,.5) 100%)}
+#muat{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(90% 80% at 50% 60%,#3a2a33,#17131a);transition:opacity 1.2s;gap:14px}
+h1{font:400 40px/1.1 Judul,Georgia,serif;letter-spacing:.02em;color:#f3dcb0}#bar{width:220px;height:2px;background:#ffffff22;margin:auto}#bar i{display:block;height:100%;width:0;background:#e8b765;transition:width .3s}#stat{color:#c9b8a5;font-size:13px}
+.siap #muat{opacity:0;pointer-events:none}.ui{opacity:0;transition:opacity .6s}.siap .ui{opacity:1}.siap.bersih .ui:not(#ui0){opacity:0;pointer-events:none}
+button{font:inherit;color:#f3e6cf;background:rgba(26,18,24,.55);border:1px solid rgba(232,190,120,.28);border-radius:3px;min-height:40px;padding:0 13px;cursor:pointer;white-space:nowrap}button.on{background:#e3b264;color:#241810;border-color:#e3b264}button:focus-visible,input:focus-visible{outline:2px solid #e8b765;outline-offset:2px}
+#atas{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:8px;align-items:center;pointer-events:none}#atas>*{pointer-events:auto}#fps{margin-left:auto;font-size:12px;color:#e9dcc6;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;pointer-events:none}
+#bawah{position:fixed;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}#bawah>*{pointer-events:auto}
+#pv{display:flex;gap:6px;max-width:100%;overflow-x:auto;padding:0 12px;scrollbar-width:none;touch-action:pan-x}#pv::-webkit-scrollbar{display:none}#pv button{flex:none}
+#wk{display:flex;align-items:center;gap:10px;background:rgba(26,18,24,.55);border:1px solid rgba(232,190,120,.28);border-radius:3px;padding:0 14px;height:40px}#wk label{font-size:13px}#waktu{width:min(38vw,220px);accent-color:#e3b264;touch-action:none}
+#joy{position:fixed;left:18px;bottom:calc(128px + env(safe-area-inset-bottom));width:104px;height:104px;border-radius:50%;border:1px solid rgba(243,220,176,.4);background:rgba(26,18,24,.28);touch-action:none;display:none}#joy i{position:absolute;inset:32px;border-radius:50%;background:rgba(243,220,176,.55)}@media(pointer:coarse){#joy{display:block}}
+#petunjuk{position:fixed;left:0;right:0;bottom:calc(124px + env(safe-area-inset-bottom));text-align:center;font-size:13px;color:#f3e6cf;text-shadow:0 1px 4px #000;pointer-events:none;transition:opacity .8s}#petunjuk.pudar{opacity:0!important}@media(pointer:coarse){#petunjuk{padding-left:130px}}
+h1 small{display:block;font-size:20px;letter-spacing:.16em;color:#c9a978;margin-top:6px}
+</style></head><body><canvas id="c" aria-label="Pemandangan tiga dimensi teras kota saat senja"></canvas><div id="vig"></div>
+<div id="atas" class="ui"><button id="ui0" aria-label="Sembunyikan atau tampilkan tombol">Layar bersih</button><button id="mutu">Mutu</button><span id="fps"></span></div>
+<div id="joy" class="ui"><i></i></div><div id="petunjuk" class="ui">Geser untuk melihat. Jalan: tuas kiri atau WASD. Cubit atau gulir untuk mendekat.</div>
+<div id="bawah" class="ui"><div id="wk"><label for="waktu">Senja</label><input id="waktu" type="range" min="0" max="1" step=".01" aria-label="Waktu dari senja ke malam"><span>Malam</span></div><div id="pv"><button id="tur">Jalan otomatis</button></div></div>
+<div id="muat"><h1>%NAMA%<small>%ANAK%</small></h1><div id="bar"><i></i></div><div id="stat">memuat</div></div>
+<script type="module" src="/src/utama.ts"></script></body></html>

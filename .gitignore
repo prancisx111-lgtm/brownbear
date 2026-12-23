@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.kerja
+.kerja/
+hasil/
+.env
+.env.*
+*.pem
+*_ed25519
+__pycache__/
+.DS_Store

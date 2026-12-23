@@ -1,0 +1,73 @@
+# Brownbear: Nocturne 27
+
+[![Periksa](https://github.com/prancisx111-lgtm/brownbear/actions/workflows/periksa.yml/badge.svg)](https://github.com/prancisx111-lgtm/brownbear/actions/workflows/periksa.yml)
+
+Game 3D di browser HP tentang kota Belle Époque yang kehilangan bunyinya.
+
+![Teras kota saat senja](docs/gambar/teras-senja.jpg)
+
+Setiap malam kabut mengambil satu bunyi dari kota. Malam ini malam ke-27. Kamu berjalan di jalanan yang pucat dan bisu, mencari bunyi yang hilang, lalu melihat tempat itu hidup kembali: warna, cahaya, musik, dan orang-orangnya. Tidak ada pertarungan.
+
+| ![Kafe pada malam hari](docs/gambar/kafe-malam.jpg) | ![Kota dilihat dari teras](docs/gambar/kota-senja.jpg) |
+|---|---|
+
+Semua gambar di atas diambil langsung dari game.
+
+## Status
+
+- [x] Teras kota: bisa dijelajahi, waktunya bisa diubah dari senja ke malam
+- [ ] Teras dibuat lebih ringan untuk HP
+- [ ] Tokoh yang bisa berjalan
+- [ ] Momen "hidup kembali" dan teka-teki pertama
+- [ ] Dua tempat lagi, mode foto, busana
+- [ ] Bertemu pemain lain
+- [ ] Rilis
+
+## Menjalankan
+
+Butuh Node 22.12 atau lebih baru.
+
+```bash
+git clone https://github.com/prancisx111-lgtm/brownbear.git
+cd brownbear
+npm ci
+npm run dev
+```
+
+Lalu buka `http://localhost:8080`. Di mesin Linux yang masih kosong, `skrip/siapkan.sh` memasang Node, cloudflared, dan semua paketnya sekaligus.
+
+Geser untuk melihat, tuas kiri atau WASD untuk berjalan, cubit atau gulir untuk mendekat.
+
+## Perintah
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Preview langsung, berubah begitu kode disimpan |
+| `npm run build` | Membuat versi jadi di `dist/` |
+| `npm run periksa` | Cek format dan tipe |
+| `npm run rapikan` | Merapikan format kode |
+| `npm run cek` | Membuka hasil build, mencoba tombol, dan memastikan tidak ada error |
+| `npm run foto -- 1280x720 tinggi 0:0.45` | Memotret sudut tertentu ke folder `hasil/` |
+| `npm run cahaya` | Menghitung ulang cahaya di Blender dari nol |
+
+`cek` dan `foto` butuh `npm run build` lebih dulu dan Chromium: `npx playwright-core install --only-shell chromium`.
+
+## Isi repo
+
+| Folder | Isi |
+|---|---|
+| `src/` | Kode game (three.js). Nama game ada di `src/nama.json` |
+| `public/tempat/` | Tempat yang sudah jadi: bentuk, tekstur, dan peta cahaya |
+| `alat/` | Pembuat tempat: bentuk dari Python, cahaya dari Blender |
+| `skrip/` | Pemeriksa, foto, dan penyiapan mesin |
+| `.github/workflows/` | Pemeriksaan otomatis dan hitung cahaya di GitHub Actions |
+
+## Kenapa ringan
+
+Cahaya dan bayangan dihitung sekali di Blender, dalam dua lapis: langit dan lampu. Hasilnya disimpan di model. HP tinggal mencampur keduanya, jadi senja bisa berubah ke malam tanpa menghitung bayangan.
+
+Bila bentuk atau lampu berubah, jalankan workflow **Hitung cahaya** di tab Actions. Hasilnya berupa artifact yang bisa dilihat dulu sebelum dipakai.
+
+## Lisensi
+
+Kode dan karya di repo ini belum berlisensi terbuka, jadi hak ciptanya tetap milik pembuatnya. Aset pihak ketiga tercatat di [LISENSI-PIHAK-KETIGA.md](LISENSI-PIHAK-KETIGA.md).
