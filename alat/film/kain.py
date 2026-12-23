@@ -175,7 +175,8 @@ def bahan(nama):
         w = n.campur(s, n.campur(n.math("MULTIPLY", f, 0.75), a, b), EMAS)
         n.set(
             Base_Color=w,
-            Roughness=n("MapRange", s, 0.0, 1.0, 0.33, 0.27),
+            Roughness=n("MapRange", s, 0.0, 1.0, 0.50, 0.30),
+            Specular_IOR_Level=0.36,
             Metallic=n.math("MULTIPLY", s, 0.9),
             Sheen_Weight=0.25,
             Anisotropic=0.4,
@@ -183,7 +184,11 @@ def bahan(nama):
         g = n.t.nodes.new("ShaderNodeBump")
         g.inputs["Strength"].default_value, g.inputs["Distance"].default_value = 0.6, 0.0012
         n.t.links.new(s, g.inputs["Height"])
-        n.t.links.new(n.anyam(0.14), g.inputs["Normal"])
+        r = n.t.nodes.new("ShaderNodeBump")  # kerut lembut memanjang, supaya kilaunya pecah seperti kain
+        r.inputs["Strength"].default_value, r.inputs["Distance"].default_value = 0.5, 0.010
+        n.t.links.new(n("TexNoise", n.uv(16, 3.5), None, 1.0, 3.0), r.inputs["Height"])
+        n.t.links.new(n.anyam(0.2), r.inputs["Normal"])
+        n.t.links.new(r.outputs[0], g.inputs["Normal"])
         n.set(Normal=g.outputs[0])
     elif nama in RENDA:
         u = n("UVMap")

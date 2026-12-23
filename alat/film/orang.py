@@ -26,7 +26,8 @@ ORANG = {
         mata="brown",
         ubah={"head/head-rectangular": 0.5, "chin/chin-prominent-incr": 0.35, "chin/chin-width-incr": 0.3}
         | {"nose/nose-hump-incr": 0.35, "nose/nose-scale-vert-incr": 0.2, "cheek/?-cheek-bones-incr": 0.5}
-        | {"cheek/?-cheek-volume-decr": 0.45, "torso/torso-vshape-incr": 0.4, "torso/measure-shoulder-dist-incr": 0.25},
+        | {"cheek/?-cheek-volume-decr": 0.45, "torso/torso-vshape-incr": 0.4, "torso/measure-shoulder-dist-incr": 0.25}
+        | {"mouth/mouth-angles-up": 0.65},
     ),
     "pria2": dict(
         makro=dict(gender=1.0, age=0.5, muscle=0.62, weight=0.56, proportions=0.7, height=0.52),
@@ -35,7 +36,7 @@ ORANG = {
         alis="eyebrow002",
         mata="green",
         ubah={"head/head-square": 0.4, "chin/chin-width-incr": 0.4, "nose/nose-scale-horiz-incr": 0.2}
-        | {"cheek/?-cheek-bones-incr": 0.2, "torso/torso-vshape-incr": 0.3},
+        | {"cheek/?-cheek-bones-incr": 0.2, "torso/torso-vshape-incr": 0.3, "mouth/mouth-angles-up": 0.4},
     ),
     "wanita1": dict(
         makro=dict(gender=0.0, age=0.48, muscle=0.45, weight=0.42, proportions=0.95, height=0.6, **WANITA),

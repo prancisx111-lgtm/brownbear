@@ -294,9 +294,12 @@ for f in FRAME:
         else 0
     )
     if tutup > 0:
-        x = 1 + 0.35 * ambil(RINCI, D[..., 0] * 40 + 9 * T_, D[..., 1] * 40, D[..., 2] * 60 + 14 * T_, 70)
+        x = ambil(BESAR, D[..., 0] * 30 + 5 * T_, D[..., 1] * 30, D[..., 2] * 45 + 9 * T_, 90) + 0.4 * ambil(
+            RINCI, D[..., 0] * 40 + 9 * T_, D[..., 1] * 40, D[..., 2] * 60 + 14 * T_, 70
+        )
+        x = 1 + 0.22 * np.clip(cv2.GaussianBlur(x.astype("f4"), (0, 0), w0 * 0.006), -1.2, 1.2)
         k = np.clip(tutup * 1.7 - 0.7 * np.clip(x, 0, 1.6) * (1 - tutup), 0, 1)[..., None]
-        W = W * (1 - k) + np.array([3.4, 2.2, 1.6], "f4") * k * x[..., None]
+        W = W * (1 - k) + np.array([5.6, 3.7, 2.5], "f4") * k * x[..., None]
 
     # ---------- warna ----------
     W = np.nan_to_num(W, nan=0, posinf=50)

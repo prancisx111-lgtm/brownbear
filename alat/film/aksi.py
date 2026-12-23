@@ -143,11 +143,14 @@ class Pemain:
         P = s.P[f]
         q = lambda n: P[s.ix[n]].astype("f4")
         # jari-jari di pangkal dan ujung; rok wanita disangga rok dalam yang mengembang
-        r = ((0.110, 0.108), (0.105, 0.100), (0.08, 0.06)) if s.pria else ((0.095, 0.135), (0.135, 0.125), (0.10, 0.08))
+        r = ((0.110, 0.108), (0.105, 0.100), (0.08, 0.06)) if s.pria else ((0.100, 0.128), (0.128, 0.145), (0.10, 0.08))
         o = []
         for sd in "lr":
+            h = {n: q(f"{n}_{sd}") for n in ("thigh", "calf", "foot", "ball")}
+            if not s.pria:  # rok dalam yang kaku meratakan lutut, jadi lututnya tidak menonjol dari gaun
+                h["calf"] = h["calf"] * 0.45 + (h["thigh"] + h["foot"]) * 0.275
             for (a, b), q0 in zip((("thigh", "calf"), ("calf", "foot"), ("foot", "ball")), r):
-                o.append((q(f"{a}_{sd}"), q(f"{b}_{sd}"), *q0))
+                o.append((h[a], h[b], *q0))
         return o
 
     def _maju(s):
