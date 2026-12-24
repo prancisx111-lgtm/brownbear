@@ -277,8 +277,23 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
         V[i, 0] = xb
         V[i, 1] = yb
     V[:, 2] = w
-    N = arah_titik(V, F)
-    V += N * 0.012
+    # geser menjauhi tubuh: arah normal kulit yang dihaluskan (normal kain bisa
+    # melintang sehingga offset tidak membersihkan permukaan; paket tubuh lama
+    # juga sedikit beda dari badan segar) -> 18 mm radial, medan halus anti-kerut
+    skin_m = trimesh.Trimesh(vertices=S, faces=t.F, process=False)
+    vn = skin_m.vertex_normals
+    cp, dist, fid = trimesh.proximity.closest_point(skin_m, V)
+    nrm = vn[skin_m.faces[fid]].mean(axis=1)
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
+    V += nrm * 0.018
+    # pengaman: yang masih menempel (<6 mm) angkat ke 8 mm di luar permukaan
+    cp, dist, fid = trimesh.proximity.closest_point(skin_m, V)
+    nrm = vn[skin_m.faces[fid]].mean(axis=1)
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
+    dekat = dist < 0.006
+    if dekat.any():
+        V[dekat] = cp[dekat] + nrm[dekat] * 0.008
+    print("offset radial: menempel diselamatkan", int(dekat.sum()))
     simpan = (V[:, 2] >= depan) | ((y_asli > 0.02) & (V[:, 2] >= belakang))
     # DEBUG: bocoran depan (z<0.98 & y<0)
     lb = (V[:, 2] < 0.98) & (V[:, 1] < -0.03)
