@@ -304,17 +304,40 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
     kp = np.zeros(len(V), int)
     kp[m] = np.arange(m.sum())
     V, F = V[m], kp[F]
-    # dorong kain ke luar kulit: tiap titik sekurangnya 1 cm dari permukaan
+    # dorong kain ke luar kulit (min 1 cm) dengan medan perpindahan dihaluskan
+    # di sepanjang tepi mesh supaya tidak berkerut
     skin = trimesh.Trimesh(vertices=S, faces=t.F, process=False)
+    E = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
+    arah_n = None
+    for siklus in range(4):
+        cp, _d, fid = trimesh.proximity.closest_point(skin, V)
+        nr = skin.face_normals[fid]
+        rs = np.einsum("ij,ij->i", V - cp, nr)
+        if arah_n is None:
+            arah_n = 1.0 if np.median(rs) >= 0 else -1.0
+        nrm = nr * arah_n
+        rel = rs * arah_n
+        kurang = np.clip(0.010 - rel, 0, None)
+        if kurang.max() < 5e-4:
+            break
+        disp = kurang[:, None] * nrm
+        for _ in range(5):
+            s = np.zeros_like(disp)
+            np.add.at(s, E[:, 0], disp[E[:, 1]])
+            np.add.at(s, E[:, 1], disp[E[:, 0]])
+            c = (np.bincount(E[:, 0], minlength=len(V))
+                 + np.bincount(E[:, 1], minlength=len(V)) + 1.0)
+            disp = (s + disp) / c[:, None]
+        V += disp
+        print("dorong siklus", siklus, "kurang", int((kurang > 1e-4).sum()),
+              "maks", round(float(kurang.max()), 3))
+    # pengaman: titik yang masih masuk kulit, dorong keras sekali
     cp, _d, fid = trimesh.proximity.closest_point(skin, V)
-    nrm = skin.face_normals[fid].copy()
-    rel = np.einsum("ij,ij->i", V - cp, nrm)
-    if np.median(rel) < 0:
-        nrm = -nrm
-        rel = -rel
-    jauh = rel < 0.010
-    V[jauh] = cp[jauh] + nrm[jauh] * 0.010
-    print("dorong keluar:", int(jauh.sum()), "dari", len(V))
+    nrm = skin.face_normals[fid] * arah_n
+    rel = np.einsum("ij,ij->i", V - cp, nrm) * arah_n
+    keras = rel < 0.006
+    V[keras] = cp[keras] + nrm[keras] * 0.010
+    print("dorong keras:", int(keras.sum()), "dari", len(V))
     print("jas: titik", len(V), "muka", len(F))
     w = bobot(t, V, F, ("root", "spine", "pelvis", "torso", "chest", "neck", "head", "clavicle", "shoulder", "upperarm", "lowerarm"))
     return V, F, w
