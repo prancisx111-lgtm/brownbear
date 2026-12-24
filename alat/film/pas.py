@@ -292,15 +292,20 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
         dbg_hi[i] = bhi
         dbg_lo[i] = blo
         dbg_clo[i] = clo
-        if clo > 0.03:            # kolom belakang-saja (ekor): tambat di punggung tubuh
-            yb = bhi + (y0 - clo)
-            aturan[i] = 1
-        elif chi < -0.03:         # kolom depan-saja: tambat di dada
-            yb = blo + (y0 - chi)
-            aturan[i] = 2
-        else:                     # membungkus: proporsional dalam kolom
-            yb = blo + (y0 - clo) * (bhi - blo) / (chi - clo)
-            aturan[i] = 3
+        # tiga aturan (belakang/depan/membungkus) diblend halus supaya tidak ada
+        # jahitan robek di batas kolom, lalu dibatasi agar tak terlempar jauh
+        def _hal(t):
+            t = min(max(t, 0.0), 1.0)
+            return t * t * (3 - 2 * t)
+        yb_w = blo + (y0 - clo) * (bhi - blo) / max(chi - clo, 1e-4)
+        yb_b = bhi + (y0 - clo)
+        yb_d = blo + (y0 - chi)
+        a = _hal(clo / 0.05)            # makin positif clo -> kolom belakang-saja
+        b = _hal(-chi / 0.05)           # makin negatif chi -> kolom depan-saja
+        yb = (1 - a) * yb_w + a * yb_b
+        yb = (1 - b) * yb + b * yb_d
+        yb = min(max(yb, blo - 0.03), bhi + 0.14)
+        aturan[i] = 1 if a > 0.5 else (2 if b > 0.5 else 3)
         V[i, 0] = xb
         V[i, 1] = yb
     V[:, 2] = w
