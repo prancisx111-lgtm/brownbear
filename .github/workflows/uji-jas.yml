@@ -51,7 +51,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Pasang pustaka Python
-        run: pip install -q numpy scipy trimesh opencv-python-headless pillow
+        run: pip install -q numpy scipy trimesh opencv-python-headless pillow rtree
       - name: Bahan pria
         run: |
           mkdir -p "$KERJA/mh" "$KERJA/data" "$KERJA/rb" "$KERJA/hasil"
