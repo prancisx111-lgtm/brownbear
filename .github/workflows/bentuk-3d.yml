@@ -1,0 +1,64 @@
+name: Bentuk 3D
+
+# Gambar acuan di alat/film/acuan menjadi bentuk 3D dengan TripoSG (MIT). Dijalankan manual.
+on:
+  workflow_dispatch:
+    inputs:
+      gambar:
+        description: Nama gambar acuan, dipisah koma
+        default: "jas,celana"
+      benih:
+        description: Angka percobaan, dipisah koma
+        default: "1,2,3"
+      langkah:
+        description: Jumlah langkah, makin besar makin rapi dan makin lama
+        default: "40"
+
+permissions:
+  contents: read
+
+jobs:
+  daftar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      isi: ${{ steps.d.outputs.isi }}
+    steps:
+      - id: d
+        env:
+          GAMBAR: ${{ inputs.gambar }}
+          BENIH: ${{ inputs.benih }}
+        run: python3 -c "import os,json;print('isi='+json.dumps([{'g':g,'b':b} for g in os.environ['GAMBAR'].split(',') for b in os.environ['BENIH'].split(',')]))" >> "$GITHUB_OUTPUT"
+
+  bentuk:
+    needs: daftar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        kerja: ${{ fromJSON(needs.daftar.outputs.isi) }}
+    env:
+      GAMBAR: ${{ matrix.kerja.g }}
+      BENIH: ${{ matrix.kerja.b }}
+      LANGKAH: ${{ inputs.langkah }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Pasang alat
+        run: |
+          pip install -q torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "numpy<2" diffusers==0.32.2 transformers==4.48.3 accelerate==1.3.0 "huggingface_hub<0.30" einops trimesh scikit-image scipy omegaconf jaxtyping typeguard peft==0.14.0 opencv-python-headless
+          git clone -q --depth 1 https://github.com/VAST-AI-Research/TripoSG /tmp/triposg
+          python -c "from huggingface_hub import snapshot_download as s; s('VAST-AI/TripoSG', local_dir='/tmp/bobot')"
+      - name: Hitung bentuk
+        run: |
+          mkdir hasil
+          python alat/film/bentuk3d.py /tmp/triposg /tmp/bobot "alat/film/acuan/$GAMBAR.png" "$BENIH" "$LANGKAH" "hasil/$GAMBAR-$BENIH"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bentuk-${{ matrix.kerja.g }}-${{ matrix.kerja.b }}
+          path: hasil
+          retention-days: 14
