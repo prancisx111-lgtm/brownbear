@@ -173,3 +173,42 @@ def rapikan(o, M, lebar, dalam, dahi=True):
     d.remove_curves(indices=np.nonzero(buang)[0].tolist())
     d.update_tag()
     print("rambut dalam topi", int(buang.sum()), "dibuang dari", len(jml))
+
+
+def tongkat(panjang=0.93):
+    """Tongkat kayu hitam mengilap, leher perak berukir, kepala bulat emas. Pangkal = puncak kepala, sumbu z."""
+    n = 64
+    a = np.linspace(0, 2 * math.pi, n, endpoint=False)
+    c, s = np.cos(a), np.sin(a)
+    kayu = bahan("tongkat_kayu", (0.012, 0.006, 0.004), 0.16)
+    kayu.node_tree.nodes["Principled BSDF"].inputs["Coat Weight"].default_value = 0.8
+    emas = bahan("tongkat_emas", (0.86, 0.56, 0.22), 0.20)
+    perak = bahan("tongkat_perak", (0.72, 0.70, 0.67), 0.24)
+    for m in (emas, perak):
+        m.node_tree.nodes["Principled BSDF"].inputs["Metallic"].default_value = 1
+
+    def putar(nama, pr, b, ukir=None):
+        P = []
+        for r, z in pr:
+            q = r + (ukir(a, z) if ukir else 0)
+            P.append(np.stack([c * q, s * q, np.full(n, -z)], 1))
+        o = jala(nama, np.array(P), bahan=b)
+        o.data.flip_normals()
+        h = o.modifiers.new("halus", "SUBSURF")
+        h.levels = h.render_levels = 1
+        return o
+
+    bola = [(0.0225 * math.sin(k), 0.0225 - 0.0225 * math.cos(k)) for k in np.linspace(0.01, 2.62, 26)]
+    # galur memutar di kepala tongkat
+    O = [putar("tongkat_kepala", bola, emas, lambda a, z: 0.0007 * np.cos(12 * a + z * 260) * math.sin(min(1, z / 0.042) * math.pi))]
+    leher = [(0.0112, 0.0415), (0.0135, 0.043), (0.0135, 0.046), (0.0108, 0.048), (0.0104, 0.052), (0.0104, 0.072)]
+    leher += [(0.0108, 0.076), (0.0130, 0.078), (0.0130, 0.081), (0.0105, 0.083), (0.0098, 0.0835)]
+    O.append(putar("tongkat_leher", leher, perak, lambda a, z: 0.0004 * np.cos(16 * a + z * 700) * (0.053 < z < 0.071)))
+    O.append(putar("tongkat_batang", [(0.0094, 0.082), (0.0092, 0.2), (0.0078, 0.6), (0.0070, panjang - 0.03)], kayu))
+    ujung = [(0.0072, panjang - 0.032), (0.0080, panjang - 0.031), (0.0076, panjang - 0.004), (0.006, panjang), (0.0001, panjang)]
+    O.append(putar("tongkat_ujung", ujung, perak))
+    p = bpy.data.objects.new("tongkat", None)
+    bpy.context.scene.collection.objects.link(p)
+    for o in O:
+        o.parent = p
+    return p

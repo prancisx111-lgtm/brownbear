@@ -130,3 +130,28 @@ def bahan_celana(folder):
     n = s.benjol(terang, 0.5, 0.006, n)
     s.masuk(s.p.inputs["Normal"], n)
     return s.m
+
+
+def bahan_jas(folder):
+    """Jas ekor hitam Belle Époque: wol matte dengan kilau satin, motif dari foto depan/belakang."""
+    s = Simpul("jas")
+    foto = {k: os.path.join(folder, f"jas-{k}.png") for k in (180, 0)}
+    letak = s.atr("letak", "Vector")
+    warna = foto_campur(s, foto, (0.02, 0.02, 0.022, 1))
+    # anyaman halus di atas foto, supaya kain terasa berbenang
+    wol = s.tenun(220)
+    n = s.benjol(wol, 0.18, 0.0004)
+    terang = s.baru("RGBToBW", {"Color": warna}).outputs[0]
+    n = s.benjol(terang, 0.45, 0.006, n)
+    s.masuk(s.p.inputs["Normal"], n)
+    kulit = s.atr("kulit")
+    # tepi (kulit tinggi) sedikit lebih gelap sebagai rongga bayangan
+    warna = s.campur(kulit, warna, s.campur(0.55, warna, (0.004, 0.004, 0.005, 1)))
+    s.masuk(s.p.inputs["Base Color"], warna)
+    s.masuk(s.p.inputs["Roughness"], 0.52)
+    s.masuk(s.p.inputs["Sheen Weight"], 0.3)
+    s.p.inputs["Sheen Roughness"].default_value = 0.35
+    s.masuk(s.p.inputs["Sheen Tint"], (0.9, 0.9, 0.95, 1))
+    s.masuk(s.p.inputs["Coat Weight"], s.rentang(kulit, 0, 1, 0.45, 0.1))
+    s.p.inputs["Coat Roughness"].default_value = 0.18
+    return s.m

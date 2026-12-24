@@ -114,6 +114,201 @@ def irisan(V, z, tebal=0.012):
     return V[np.abs(V[:, 2] - z) < tebal]
 
 
+def _siluet(S, dz=0.02):
+    """Median dan rentang x,y tiap potongan tinggi z (dari permukaan S)."""
+    zs = np.arange(S[:, 2].min(), S[:, 2].max(), dz)
+    o = np.zeros((len(zs), 5))
+    o[:, 0] = zs
+    for i, z in enumerate(zs):
+        q = S[np.abs(S[:, 2] - z) < dz * 1.5]
+        if len(q) > 50:
+            o[i, 1] = np.median(q[:, 0])
+            o[i, 2] = q[:, 0].max() - q[:, 0].min()
+            o[i, 3] = np.median(q[:, 1])
+            o[i, 4] = q[:, 1].max() - q[:, 1].min()
+    for i in range(1, len(o)):
+        if not o[i, 2]:
+            o[i] = o[i - 1]
+    return o
+
+
+def _ambil(G, z):
+    i = int(np.argmin(np.abs(G[:, 0] - z)))
+    return G[max(0, i - 2):i + 3].mean(0)
+
+
+def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
+    """Jas dipaskan ke batang tubuh: tinggi dipetakan lewat titik anatomi, lalu tiap
+    potongan dilebarkan mengikuti siluet tubuh.
+
+    Jangkar tinggi (mentah -> tubuh): dasar ekor 0.60, hem depan 1.00, bahu 1.44,
+    kerah 1.58. Hem depan alami ~1.00 (depan 0.98 hanya pengaman), ekor belakang
+    dibawa sampai bawahnya. Lalu didorong keluar 12 mm supaya menutupi baju."""
+    V, F = buka(f)
+    z = V[:, 2].copy()
+    zn, zx = z.min(), z.max()
+    # hem depan: titik terendah panel depan-tengah (muka = y<0 setelah buka)
+    mdp = (V[:, 1] < -0.02) & (np.abs(V[:, 0]) < 0.15)
+    hem = float(V[mdp, 2].min()) if mdp.any() else zn + 0.45 * (zx - zn)
+    if hem < zn + 0.25 * (zx - zn):
+        hem = zn + 0.45 * (zx - zn)  # jaring pengaman kalau ketemu dasar/penutup
+    # bahu: dari atas, potongan pertama yang lebarnya melebar (bahu >> kerah)
+    bahu = None
+    for yy in np.arange(zx, hem, -0.01):
+        s = V[np.abs(z - yy) < 0.015]
+        if len(s) > 50 and (s[:, 0].max() - s[:, 0].min()) > 0.40:
+            bahu = float(yy)
+            break
+    if bahu is None or bahu <= hem:
+        bahu = hem + 0.80 * (zx - hem)
+
+    # Medan lengan: 1 = jelas tabung lengan (ypb depan, |x| lebar), 0 = jelas bukan
+    # (ekor, panel, punggung), sisanya diharmonikan lewat tepi — peralihan mulus,
+    # tanpa langkah yang merobek permukaan. Dipakai karena tubuh model tak punya
+    # lengan di bawah z=1.0, jadi lengan perlu peta tinggi sendiri.
+    ypb = V[:, 1]
+    s = np.full(len(V), np.nan)
+    s[(ypb > 0.14) | (ypb <= -0.16) | (z >= 0.75) | ((np.abs(V[:, 0]) <= 0.19) & (ypb <= 0.14))] = 0.0
+    s[(ypb < 0.06) & (np.abs(V[:, 0]) > 0.22) & (z < 0.75)] = 1.0
+    E2 = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    fix = ~np.isnan(s)
+    val = np.where(fix, s, 0.0)
+    for _ in range(120):
+        tot = np.bincount(E2[:, 0], weights=val[E2[:, 1]], minlength=len(V)) + np.bincount(E2[:, 1], weights=val[E2[:, 0]], minlength=len(V))
+        deg = np.bincount(E2[:, 0], minlength=len(V)) + np.bincount(E2[:, 1], minlength=len(V))
+        val = np.where(fix, s, tot / np.maximum(deg, 1))
+    s = np.where(np.isnan(val), 0.0, val)
+    cuff = float(z[s > 0.5].min()) if (s > 0.5).any() else zn + 0.30 * (zx - zn)
+    w_bad = np.interp(z, [zn, hem, bahu, zx], [z0, 1.00, 1.44, atas])
+    w_leng = np.interp(z, [cuff, 0.81], [1.02, 1.44])
+    w = w_bad + s * (w_leng - w_bad)
+
+    S = t.kulit()
+    Bd = _siluet(S)
+    Cd = _siluet(V)
+    # jaring kolom (z,x) -> rentang y: tubuh & jas, supaya ekor tertambat di punggung
+    dz, dx = 0.02, 0.03
+
+    def jaring(zz, xx, yy, za, xa):
+        lo = np.full(len(za) * len(xa), np.inf)
+        hi = np.full(len(za) * len(xa), -np.inf)
+        iz = np.clip(np.round((zz - za[0]) / dz).astype(int), 0, len(za) - 1)
+        ix = np.clip(np.round((xx - xa[0]) / dx).astype(int), 0, len(xa) - 1)
+        f = iz * len(xa) + ix
+        np.minimum.at(lo, f, yy)
+        np.maximum.at(hi, f, yy)
+        lo[lo == np.inf] = np.nan
+        hi[hi == -np.inf] = np.nan
+        return lo.reshape(len(za), len(xa)), hi.reshape(len(za), len(xa))
+
+    zaB = np.arange(0.50, 1.70, dz)
+    zaC = np.arange(zn - 0.03, zx + 0.03, dz)
+    xa = np.arange(-0.78, 0.781, dx)
+    Blo, Bhi = jaring(S[:, 2], S[:, 0], S[:, 1], zaB, xa)
+    Clo, Chi = jaring(V[:, 2], V[:, 0], V[:, 1], zaC, xa)
+
+    def perluas(lo, hi):
+        # sel tubuh jarang (permukaan hanya memotong sel tepi) -> perlebar 3x3 supaya
+        # rentang y tiap sel mewakili kedalaman bagian, bukan serpihan tunggal
+        from scipy.ndimage import maximum_filter, minimum_filter
+        lo2 = minimum_filter(np.nan_to_num(lo, nan=9.0), size=3)
+        hi2 = maximum_filter(np.nan_to_num(hi, nan=-9.0), size=3)
+        mati = hi2 < lo2
+        lo2[mati] = np.nan
+        hi2[mati] = np.nan
+        return lo2, hi2
+
+    Blo, Bhi = perluas(Blo, Bhi)
+    Clo, Chi = perluas(Clo, Chi)
+    rowB = [np.nonzero(np.isfinite(Blo[r]))[0] for r in range(len(zaB))]
+    rowC = [np.nonzero(np.isfinite(Clo[r]))[0] for r in range(len(zaC))]
+    okB = np.array([r for r in range(len(zaB)) if len(rowB[r])])
+    okC = np.array([r for r in range(len(zaC)) if len(rowC[r])])
+
+    def kolom(lo, hi, rows, ok, za, zq, xq):
+        iz = int(np.argmin(np.abs(za - zq)))
+        if not len(rows[iz]):
+            iz = int(ok[int(np.argmin(np.abs(za[ok] - zq)))])
+        r = rows[iz]
+        if not len(r):
+            return None
+        j = int(r[int(np.argmin(np.abs(xa[r] - xq)))])
+        return lo[iz, j], hi[iz, j]
+
+    y_asli = V[:, 1].copy()
+    x_asli = V[:, 0].copy()
+    aturan = np.zeros(len(V), np.int8)  # DEBUG: 1=belakang,2=depan,3=bungkus
+    dbg_hi = np.full(len(V), np.nan)  # DEBUG
+    dbg_lo = np.full(len(V), np.nan)  # DEBUG
+    dbg_clo = np.full(len(V), np.nan)  # DEBUG
+    for i in range(len(V)):
+        x0, y0, z0v = V[i]
+        bh = _ambil(Bd, w[i])
+        ch = _ambil(Cd, z0v)
+        xb = bh[1] + (x0 - ch[1]) * (bh[2] / max(ch[2], 1e-3))
+        cc = kolom(Clo, Chi, rowC, okC, zaC, z0v, x0)
+        bb = kolom(Blo, Bhi, rowB, okB, zaB, w[i], xb)
+        if cc is None:
+            cc = (ch[3] - ch[4] / 2, ch[3] + ch[4] / 2)
+        if bb is None:
+            bb = (bh[3] - bh[4] / 2, bh[3] + bh[4] / 2)
+        clo, chi = cc
+        blo, bhi = bb
+        if not (chi > clo):
+            chi = clo + 0.004
+        if not (bhi > blo) or bhi < 0:
+            # sel tubuh kosong/satu sisi -> pakai rentang irisan global
+            blo, bhi = bh[3] - bh[4] / 2, bh[3] + bh[4] / 2
+            if not (bhi > blo):
+                bhi = blo + 0.004
+        y0 = min(max(y0, clo), chi)  # kunci ke rentang kolom (bin kosong -> tetangga terdekat)
+        dbg_hi[i] = bhi
+        dbg_lo[i] = blo
+        dbg_clo[i] = clo
+        if clo > 0.03:            # kolom belakang-saja (ekor): tambat di punggung tubuh
+            yb = bhi + (y0 - clo)
+            aturan[i] = 1
+        elif chi < -0.03:         # kolom depan-saja: tambat di dada
+            yb = blo + (y0 - chi)
+            aturan[i] = 2
+        else:                     # membungkus: proporsional dalam kolom
+            yb = blo + (y0 - clo) * (bhi - blo) / (chi - clo)
+            aturan[i] = 3
+        V[i, 0] = xb
+        V[i, 1] = yb
+    V[:, 2] = w
+    N = arah_titik(V, F)
+    V += N * 0.012
+    simpan = (V[:, 2] >= depan) | ((y_asli > 0.02) & (V[:, 2] >= belakang))
+    # DEBUG: bocoran depan (z<0.98 & y<0)
+    lb = (V[:, 2] < 0.98) & (V[:, 1] < -0.03)
+    if lb.sum():
+        print("DEBUG bocoran:", int(lb.sum()),
+              "aturan", {k: int((aturan[lb] == k).sum()) for k in (1, 2, 3)},
+              "raw z", np.round([z[lb].min(), z[lb].max()], 2),
+              "x_asli", np.round([np.abs(x_asli[lb]).min(), np.abs(x_asli[lb]).max()], 2),
+              "y_asli", np.round([y_asli[lb].min(), y_asli[lb].max()], 2),
+              "s_lengan", np.round([s[lb].min(), s[lb].max()], 2))
+        for k in (1, 3):
+            q = lb & (aturan == k)
+            if q.sum():
+                print(f"  aturan{k}: n={int(q.sum())} yb=[{V[q,1].min():+.3f},{V[q,1].max():+.3f}]",
+                      "y_asli", np.round([y_asli[q].min(), y_asli[q].max()], 2),
+                      "rawz", np.round([z[q].min(), z[q].max()], 2),
+                      "|x|", np.round([np.abs(x_asli[q]).min(), np.abs(x_asli[q]).max()], 2),
+                      "bhi", np.round([np.nanmin(dbg_hi[q]), np.nanmax(dbg_hi[q])], 3),
+                      "clo", np.round([np.nanmin(dbg_clo[q]), np.nanmax(dbg_clo[q])], 3))
+    m = np.zeros(len(V), bool)
+    m[simpan] = True
+    F = F[m[F].all(1)]
+    kp = np.zeros(len(V), int)
+    kp[m] = np.arange(m.sum())
+    V, F = V[m], kp[F]
+    print("jas: titik", len(V), "muka", len(F))
+    w = bobot(t, V, F, ("root", "spine", "pelvis", "torso", "chest", "neck", "head", "clavicle", "shoulder", "upperarm", "lowerarm"))
+    return V, F, w
+
+
 def celana(t, f):
     V, F = buka(f)
     V[:, 2] -= V[:, 2].min()

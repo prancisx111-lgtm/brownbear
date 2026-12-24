@@ -1,0 +1,56 @@
+import bpy, os, sys, numpy as np
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+K = os.environ['K']; J = os.environ.get('J', '/root/bb-alat/kerja/')
+bpy.ops.wm.open_mainfile(filepath=J + 'pria.blend')
+import studio, pakaian, rekaman, topi, tokoh1
+
+r = bpy.data.objects['pria.rig']
+for o in list(bpy.data.objects):
+    if o.type in ('CURVES',) and o.name.startswith('Curves'):
+        bpy.data.objects.remove(o)
+
+# pakaian
+c = pakaian.pasang(J + 'celana-siap.npz', r, 'celana')
+c.data.materials.append(pakaian.bahan_celana(J))
+j = pakaian.pasang(J + 'jas-siap.npz', r, 'jas')
+j.data.materials.append(pakaian.bahan_jas(J))
+
+# gerak + tongkat + topi mengikuti kepala
+G, top = tokoh1.gerak(r)
+for o in bpy.data.objects:
+    if o.name.startswith('topi'):
+        pass
+tokoh1.ikut_kepala(r, [o for o in bpy.data.objects if o.name.startswith('topi')])
+tokoh1.pasang_tongkat(top)
+rekaman.terapkan(r, G)
+
+# adegan
+idx = next(i for i, a in enumerate(sys.argv) if a.endswith('rakit1.py'))
+A = sys.argv[idx + 1:]
+SAMP = int(A[0]) if len(A) > 0 else 40
+RW = int(A[1]) if len(A) > 1 else 900
+RH = int(A[2]) if len(A) > 2 else 1400
+s = studio.siap(SAMP, RW, RH)
+studio.latar(-0.003)
+studio.cahaya((0, 0, 1.4))
+studio.lampu('a', (2.5, -3, 3), (0, 0, 1), 260, 2.2, (1, 1, 1))
+studio.lampu('b', (-3, -2, 2.2), (0, 0, 1), 90, 2.2, (0.9, 0.92, 1))
+studio.lampu('c', (0, 3, 1.6), (0, 0, 1), 70, 2.5, (1, 0.96, 0.9))
+for L in [l for l in s.objects if l.type == 'LIGHT' and l.name.startswith('isi')]:
+    bpy.data.objects.remove(L)
+
+# bidikan: dekat, tubuh penuh, beberapa sudut
+for i, (fr, ang, d, z, lens) in enumerate([
+    (93, 18, 2.6, 1.02, 55),   # 3/4 sentuh topi
+    (1, 0, 2.9, 1.0, 50),      # depan istirahat
+    (93, -22, 2.7, 1.02, 55),  # sisi lain
+    (200, 12, 3.0, 1.0, 45),   # berat pindah
+]):
+    s.frame_set(fr)
+    studio.kamera((0, 0, z), ang, d, 0.0, lens)
+    studio.potret(K + f'char{i}.png')
+# close-up dada/jas
+s.frame_set(93)
+studio.kamera((0, 0, 1.35), 15, 1.25, 0.0, 70)
+studio.potret(K + 'char4.png')
+print('SELESAI')

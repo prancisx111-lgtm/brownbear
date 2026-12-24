@@ -75,6 +75,7 @@ def dari_q(q):
 def campur(A, B, k):
     """Putaran di antara A dan B."""
     a, b = kuat(A), kuat(B)
+    k = np.asarray(k, float)
     b = np.where((a * b).sum(-1, keepdims=True) < 0, -b, b)
     return dari_q(a * (1 - k) + b * k)
 
@@ -196,8 +197,8 @@ def searah(A, B, D, pola, balik=False):
     return Q @ X @ D[a]
 
 
-def terapkan(r, G, awal=1, langkah=1.0):
-    """Tulis gerak ke rangka sebagai kunci animasi. Kaki dikunci ke lantai dengan IK dua ruas."""
+def dunia(r, G):
+    """Letak dan arah semua tulang di dunia pada tiap bingkai."""
     ur = []
 
     def turun(b):
@@ -211,7 +212,6 @@ def terapkan(r, G, awal=1, langkah=1.0):
     D = {b.name: np.array(b.matrix_local) for b in ur}
     n, R = G["n"], G["R"]
     W = {}
-    dunia_kaki(r, G, D)
     for b in ur:
         rel = np.linalg.inv(D[b.parent.name]) @ D[b.name] if b.parent else D[b.name]
         dasar = (W[b.parent.name] @ rel) if b.parent else np.repeat(rel[None], n, 0)
@@ -222,6 +222,14 @@ def terapkan(r, G, awal=1, langkah=1.0):
             tengah = (D["upperleg01.L"][:3, 3] + D["upperleg01.R"][:3, 3]) / 2 - D[b.name][:3, 3]
             M[:, :3, 3] = G["pinggul"] - np.einsum("nij,j->ni", M[:, :3, :3] @ D[b.name][:3, :3].T, tengah)
         W[b.name] = M
+    return W, ur, D
+
+
+def terapkan(r, G, awal=1, langkah=1.0):
+    """Tulis gerak ke rangka sebagai kunci animasi. Kaki dikunci ke lantai dengan IK dua ruas."""
+    n, R = G["n"], G["R"]
+    dunia_kaki(r, G, {b.name: np.array(b.matrix_local) for b in r.data.bones})
+    W, ur, D = dunia(r, G)
     act = bpy.data.actions.new("gerak")
     r.animation_data_create()
     r.animation_data.action = act
@@ -286,3 +294,69 @@ def luruskan(u, v):
     K[:, 2, 1], K[:, 0, 2], K[:, 1, 0] = s[:, 0], s[:, 1], s[:, 2]
     K[:, 1, 2], K[:, 2, 0], K[:, 0, 1] = -s[:, 0], -s[:, 1], -s[:, 2]
     return np.eye(3) + K + K @ K / (1 + c)[:, None, None]
+
+
+def putar_sumbu(sumbu, derajat):
+    from mathutils import Matrix, Vector
+
+    return np.array(Matrix.Rotation(np.radians(derajat), 3, Vector(sumbu)))
+
+
+def lengan(r, G, sisi, pergelangan, jari, telapak, siku, campur_k=1.0, tekuk=None):
+    """Lengan mengejar letak pergelangan. jari, telapak = arah jari dan arah telapak tangan di dunia.
+
+    pergelangan, jari, telapak: (n, 3) atau (3,). siku = arah siku. tekuk = {(jari, ruas): derajat}.
+    campur_k = 0..1 per bingkai: 0 memakai rekaman, 1 memakai sasaran."""
+    n, R = G["n"], G["R"]
+    dunia_kaki(r, G, {b.name: np.array(b.matrix_local) for b in r.data.bones})
+    W, _, D = dunia(r, G)
+    P, _ = rencana(r)
+    H = {k: v[:3, 3] for k, v in D.items()}
+    g = lambda k: f"{k}.{sisi}"
+    k = np.broadcast_to(np.asarray(campur_k, float), (n,))[:, None, None]
+    C = np.broadcast_to(np.asarray(pergelangan, float), (n, 3))
+    A = W[g("upperarm01")][:, :3, 3]
+    C = W[g("wrist")][:, :3, 3] * (1 - k[:, 0]) + C * k[:, 0]
+    l1 = np.linalg.norm(H[g("lowerarm01")] - H[g("upperarm01")])
+    l2 = np.linalg.norm(H[g("wrist")] - H[g("lowerarm01")])
+    d = C - A
+    L = np.clip(np.linalg.norm(d, axis=1), abs(l1 - l2) + 0.01, (l1 + l2) * 0.998)
+    d = satuan(d)
+    p = W[g("lowerarm01")][:, :3, 3] - A
+    p = satuan(p - (p * d).sum(1, keepdims=True) * d) * (1 - k[:, 0])
+    q = np.broadcast_to(np.asarray(siku, float), (n, 3))
+    q = q - (q * d).sum(1, keepdims=True) * d
+    p = satuan(p + satuan(q) * k[:, 0])
+    c = np.clip((l1**2 + L**2 - l2**2) / (2 * l1 * L), -1, 1)[:, None]
+    B = A + d * l1 * c + p * l1 * np.sqrt(1 - c**2)
+    E = A + d * L[:, None]
+    a, b = B - A, E - B
+    FA = bingkai(a, -(b - (b * satuan(a)).sum(1, keepdims=True) * satuan(a)))
+    FB = bingkai(b, np.cross(FA[:, :, 2], b))
+    FT = bingkai(np.broadcast_to(np.asarray(jari, float), (n, 3)), np.broadcast_to(np.asarray(telapak, float), (n, 3)))
+    k1 = k[:, 0]
+    pakai = lambda t, F: F @ P[t][1].T @ D[t][:3, :3]
+    lama = {t: R[t].copy() for t in R if t.endswith("." + sisi)}
+    baru = {g("upperarm02"): pakai(g("upperarm02"), FA), g("lowerarm01"): pakai(g("lowerarm01"), FB)}
+    baru[g("wrist")] = pakai(g("wrist"), FT)
+    Dr = {t: m[:3, :3] for t, m in D.items()}
+    baru[g("upperarm01")] = FA @ P[g("upperarm02")][1].T @ Dr[g("upperarm01")]
+    Q = campur(baru[g("lowerarm01")] @ Dr[g("lowerarm01")].T, baru[g("wrist")] @ Dr[g("wrist")].T, 0.5)
+    baru[g("lowerarm02")] = searah(Q @ Dr[g("lowerarm02")], baru[g("lowerarm01")], Dr, f"lowerarm0?.{sisi}", balik=True)
+    F = P[g("wrist")][1]
+    T = baru[g("wrist")] @ Dr[g("wrist")].T
+    for j in range(1, 5):
+        baru[g(f"metacarpal{j}")] = T @ Dr[g(f"metacarpal{j}")]
+    for j in range(1, 6):
+        jumlah = 0
+        # jari dirapatkan ke arah jari tengah
+        u = F.T @ satuan(P[g(f"finger{j}-1")][1][:, 0])
+        S = putar_sumbu(F[:, 1], np.degrees(np.arctan2(u[2], u[0])) * 0.75) if j > 1 else np.eye(3)
+        for m in range(1, 4):
+            t = g(f"finger{j}-{m}")
+            jumlah += (tekuk or {}).get((j, m), 0)
+            sumbu = F[:, 2] if j > 1 else np.cross(F[:, 1], F[:, 0]) * 0.4 + F[:, 0]
+            baru[t] = T @ putar_sumbu(satuan(sumbu), jumlah) @ S @ Dr[t]
+    for t, v in baru.items():
+        R[t] = campur(lama[t], v, k1) if t in lama and (k < 1).any() else v
+    return E

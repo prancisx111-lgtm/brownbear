@@ -1,0 +1,103 @@
+name: Uji jas
+
+# Fit jas ke rangka, render siluet, rapikan lukisan, rakit pria1 jadi lembar kontak. Dijalankan manual.
+on:
+  workflow_dispatch:
+    inputs:
+      sampel:
+        description: Sampel Cycles untuk rakit1 (makin besar makin bersih dan lama)
+        default: "1500"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uji-jas
+
+env:
+  KERJA: ${{ github.workspace }}/.kerja
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ambil simpanan Blender
+        id: blender
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .kerja/blender
+            .kerja/pustaka
+          key: blender-${{ hashFiles('alat/unduh.sh') }}
+      - name: Pasang Blender
+        if: steps.blender.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1
+          alat/unduh.sh
+          mkdir -p "$KERJA/pustaka"
+          ldd "$KERJA/blender/blender" | awk '$3 ~ "^/(usr/)?lib/" {print $3}' |
+            grep -vE '/lib(c|m|dl|rt|pthread|util|stdc\+\+|gcc_s)\.so' | xargs -I{} cp -L {} "$KERJA/pustaka/"
+      - uses: actions/cache/save@v6
+        if: steps.blender.outputs.cache-hit != 'true'
+        with:
+          path: |
+            .kerja/blender
+            .kerja/pustaka
+          key: ${{ steps.blender.outputs.cache-primary-key }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Pasang pustaka Python
+        run: pip install -q numpy scipy opencv-python-headless pillow
+      - name: Bahan pria
+        run: |
+          mkdir -p "$KERJA/mh" "$KERJA/data" "$KERJA/rb" "$KERJA/hasil"
+          curl -fsSL --retry 3 -o /tmp/bahan.tar.gz "https://github.com/$GITHUB_REPOSITORY/releases/download/bahan-jas/bahan-jas.tar.gz"
+          tar xzf /tmp/bahan.tar.gz -C "$KERJA"
+          curl -fsSL --retry 3 -o "$KERJA/Italiana-Regular.ttf" "https://github.com/google/fonts/raw/main/ofl/italiana/Italiana-Regular.ttf"
+      - name: Fit, siluet, dan bahan jas
+        env:
+          TUBUH: ${{ env.KERJA }}/data/tubuh.npz
+          JAS_NPZ: ${{ env.KERJA }}/data/jas.npz
+          D: ${{ env.KERJA }}/data/
+          WARNA: ${{ env.KERJA }}/data/jas-w
+          LURUS: ${{ env.KERJA }}/hasil/lurus.png
+        run: |
+          python3 alat/film/jas_fit.py "$KERJA/data/jas-1-bersih.ply"
+          LD_LIBRARY_PATH="$KERJA/pustaka" "$KERJA/blender/blender" -b --factory-startup --python-use-system-env --python-exit-code 1 \
+            -P alat/film/rata.py -- "$KERJA/data/jas.npz" "$KERJA/hasil/rata" 1.20 2.15 0,180
+          python3 alat/film/luruskan.py "$KERJA/hasil/rata-0.png" "$KERJA/data/jas-cat-0.png" "$KERJA/data/jas-w-0.png" ""
+          python3 alat/film/luruskan.py "$KERJA/hasil/rata-180.png" "$KERJA/data/jas-cat-180.png" "$KERJA/data/jas-w-180.png" ""
+          cp "$KERJA/data/jas-w-0.png" "$KERJA/data/jas-0.png"
+          cp "$KERJA/data/jas-w-180.png" "$KERJA/data/jas-180.png"
+          python3 alat/film/jas_siap.py "$KERJA/data/jas-1-bersih.ply"
+      - name: Bangun pria.blend
+        env:
+          J: ${{ env.KERJA }}/data/
+          MH: ${{ env.KERJA }}/mh/
+          BLENDER_USER_RESOURCES: ${{ env.KERJA }}/mh/bl
+          PYTHONPATH: ${{ github.workspace }}/alat/film:${{ github.workspace }}/alat
+        run: LD_LIBRARY_PATH="$KERJA/pustaka" "$KERJA/blender/blender" -b --factory-startup --python-use-system-env --python-exit-code 1 -P alat/film/uji_bangun.py
+      - name: Rakit dan lembar
+        env:
+          J: ${{ env.KERJA }}/data/
+          K: ${{ env.KERJA }}/hasil/
+          MH: ${{ env.KERJA }}/mh/
+          RB: ${{ env.KERJA }}/rb/
+          BLENDER_USER_RESOURCES: ${{ env.KERJA }}/mh/bl
+          PYTHONPATH: ${{ github.workspace }}/alat/film:${{ github.workspace }}/alat
+        run: |
+          LD_LIBRARY_PATH="$KERJA/pustaka" "$KERJA/blender/blender" -b --factory-startup --python-use-system-env --python-exit-code 1 \
+            -P alat/film/rakit1.py -- "${{ inputs.sampel }}"
+          python3 alat/film/lembar.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: uji-jas
+          path: |
+            .kerja/hasil/
+            .kerja/data/jas.npz
+          retention-days: 14
+          compression-level: 1
