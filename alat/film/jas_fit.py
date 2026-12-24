@@ -7,7 +7,7 @@ OUT = os.environ.get('JAS_NPZ', '/var/tmp/b3/pakai/jas.npz')
 
 t = pas.Tubuh(TUBUH)
 ply = sys.argv[1]
-V, F, w = pas.jas(t, ply)
+V, F, w = pas.jas(t, ply, simpan_dbg=os.path.join(os.path.dirname(OUT) or ".", "jas-dbg.npz"))
 W, g = w
 W = np.where(W < .004, 0, W)
 W /= W.sum(1, keepdims=True)

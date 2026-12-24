@@ -99,5 +99,6 @@ jobs:
           path: |
             .kerja/hasil/
             .kerja/data/jas.npz
+            .kerja/data/jas-dbg.npz
           retention-days: 14
           compression-level: 1

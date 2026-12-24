@@ -137,7 +137,7 @@ def _ambil(G, z):
     return G[max(0, i - 2):i + 3].mean(0)
 
 
-def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
+def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62, simpan_dbg=None):
     """Jas dipaskan ke batang tubuh: tinggi dipetakan lewat titik anatomi, lalu tiap
     potongan dilebarkan mengikuti siluet tubuh.
 
@@ -270,6 +270,11 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
     dbg_hi = np.full(len(V), np.nan)  # DEBUG
     dbg_lo = np.full(len(V), np.nan)  # DEBUG
     dbg_clo = np.full(len(V), np.nan)  # DEBUG
+    dbg_chi = np.full(len(V), np.nan)  # DEBUG
+    dbg_yb = np.full(len(V), np.nan)  # DEBUG
+    dbg_xb = np.full(len(V), np.nan)  # DEBUG
+    dbg_w = np.full(len(V), np.nan)  # DEBUG
+    dbg_z0 = np.full(len(V), np.nan)  # DEBUG
     for i in range(len(V)):
         x0, y0, z0v = V[i]
         bh = _ambil(Bd, w[i])
@@ -308,6 +313,11 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
         yb = (1 - b) * yb + b * yb_d
         yb = min(max(yb, blo - 0.03), bhi + 0.14)
         aturan[i] = 1 if a > 0.5 else (2 if b > 0.5 else 3)
+        dbg_chi[i] = chi
+        dbg_yb[i] = yb
+        dbg_xb[i] = xb
+        dbg_w[i] = w[i]
+        dbg_z0[i] = z0v
         V[i, 0] = xb
         V[i, 1] = yb
     V[:, 2] = w
@@ -347,6 +357,10 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
     V, F = V[m], kp[F]
     print("jas: titik", len(V), "muka", len(F))
     w = bobot(t, V, F, ("root", "spine", "pelvis", "torso", "chest", "neck", "head", "clavicle", "shoulder", "upperarm", "lowerarm"))
+    if simpan_dbg:
+        np.savez_compressed(simpan_dbg, yb=dbg_yb, blo=dbg_lo, bhi=dbg_hi,
+                            clo=dbg_clo, chi=dbg_chi, aturan=aturan, w=dbg_w,
+                            xb=dbg_xb, z0=dbg_z0)
     return V, F, w
 
 
