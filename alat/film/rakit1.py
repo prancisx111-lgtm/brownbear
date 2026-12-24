@@ -82,6 +82,7 @@ bod = bpy.data.objects['pria'].evaluated_get(dg2)
 bvh = BVHTree.FromObject(bod, dg2)
 neg = 0
 dd = []
+titik_dalam = []
 for c in Vd[::7]:
     cv = Vector((float(c[0]), float(c[1]), float(c[2])))
     loc, nor, idx, dist = bvh.find_nearest(cv)
@@ -90,8 +91,13 @@ for c in Vd[::7]:
     dd.append(dist)
     if (cv - loc).dot(nor) < -0.002 and dist < 0.06:
         neg += 1
+        titik_dalam.append((float(c[0]), float(c[1]), float(c[2])))
 print('DIAG kedalaman n', len(dd), 'di-dalam:', neg,
       'p50/p90', np.round(np.percentile(dd, [50, 90]), 3))
+if titik_dalam:
+    a = np.array(titik_dalam)
+    print('DIAG dalam-xyz min', np.round(a.min(0), 2), 'max', np.round(a.max(0), 2),
+          'z-rata', round(float(a[:, 2].mean()), 2))
 
 # gerak + tongkat + topi mengikuti kepala
 G, top = tokoh1.gerak(r)

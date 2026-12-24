@@ -304,6 +304,17 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
     kp = np.zeros(len(V), int)
     kp[m] = np.arange(m.sum())
     V, F = V[m], kp[F]
+    # dorong kain ke luar kulit: tiap titik sekurangnya 1 cm dari permukaan
+    skin = trimesh.Trimesh(vertices=S, faces=t.F, process=False)
+    cp, _d, fid = trimesh.proximity.closest_point(skin, V)
+    nrm = skin.face_normals[fid].copy()
+    rel = np.einsum("ij,ij->i", V - cp, nrm)
+    if np.median(rel) < 0:
+        nrm = -nrm
+        rel = -rel
+    jauh = rel < 0.010
+    V[jauh] = cp[jauh] + nrm[jauh] * 0.010
+    print("dorong keluar:", int(jauh.sum()), "dari", len(V))
     print("jas: titik", len(V), "muka", len(F))
     w = bobot(t, V, F, ("root", "spine", "pelvis", "torso", "chest", "neck", "head", "clavicle", "shoulder", "upperarm", "lowerarm"))
     return V, F, w
