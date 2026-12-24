@@ -15,6 +15,15 @@ c.data.materials.append(pakaian.bahan_celana(J))
 j = pakaian.pasang(J + 'jas-siap.npz', r, 'jas')
 j.data.materials.append(pakaian.bahan_jas(J))
 
+# --- diagnosa: pose dasar (tanpa gerak) ---
+s0 = studio.siap(SAMP0 := 24, 700, 1050)
+studio.latar(-0.003)
+studio.cahaya((0, 0, 1.4))
+studio.lampu('a', (2.5, -3, 3), (0, 0, 1), 260, 2.2, (1, 1, 1))
+studio.lampu('b', (-3, -2, 2.2), (0, 0, 1), 90, 2.2, (0.9, 0.92, 1))
+studio.kamera((0, 0, 1.1), 15, 3.0, 0.0, 50)
+studio.potret(K + 'diag-rest.png')
+
 # gerak + tongkat + topi mengikuti kepala
 G, top = tokoh1.gerak(r)
 for o in bpy.data.objects:
@@ -56,4 +65,16 @@ for i, (fr, ang, d, z, lens) in enumerate([
 s.frame_set(93)
 studio.kamera((0, 0, 1.35), 15, 1.25, 0.0, 70)
 studio.potret(K + 'char4.png')
+
+# --- diagnosa: jas saja pada frame yang sama ---
+for nama in ('pria', 'celana', 'tongkat'):
+    o = bpy.data.objects.get(nama)
+    if o:
+        o.hide_render = True
+for o in bpy.data.objects:
+    if o.name.startswith(('topi', 'rambut', 'janggut', 'alis', 'bulu')):
+        o.hide_render = True
+s.frame_set(93)
+studio.kamera((0, 0, 1.1), 15, 3.0, 0.0, 50)
+studio.potret(K + 'diag-jas93.png')
 print('SELESAI')
