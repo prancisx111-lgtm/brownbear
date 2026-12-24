@@ -30,6 +30,18 @@ for n in ('upperarm01.L', 'spine05', 'clavicle.L', 'lowerarm01.L'):
               'pose', np.round(pb.matrix.translation, 3),
               'sama', bool(np.allclose(bd.matrix_local, pb.matrix, atol=1e-4)))
 print('DIAG aksi', list(bpy.data.actions.keys()))
+print('DIAG objek-mesh', sorted(o.name for o in bpy.data.objects if o.type == 'MESH'))
+# simpan vertik tubuh untuk dibandingkan dengan tubuh.npz
+bodv = bpy.data.objects.get('pria')
+if bodv:
+    dg3 = bpy.context.evaluated_depsgraph_get()
+    be = bodv.evaluated_get(dg3)
+    bme = be.to_mesh()
+    Bv = np.empty(len(bme.vertices) * 3)
+    bme.vertices.foreach_get('co', Bv)
+    np.savez_compressed(K + 'diag-tubuh-verts.npz', V=Bv.reshape(-1, 3).astype('f4'))
+    be.to_mesh_clear()
+    print('DIAG tubuh-vert', len(Bv) // 3)
 dg = bpy.context.evaluated_depsgraph_get()
 jo = bpy.data.objects['jas']
 ev = jo.evaluated_get(dg)
