@@ -304,28 +304,6 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
     kp = np.zeros(len(V), int)
     kp[m] = np.arange(m.sum())
     V, F = V[m], kp[F]
-    # angkat kain yang menempel/masuk kulit: jarak <8 mm dipindah ke 8 mm di
-    # luar permukaan (arah wajah kulit), perpindahan dihaluskan anti-kerut
-    skin = trimesh.Trimesh(vertices=S, faces=t.F, process=False)
-    E = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
-    for siklus in range(3):
-        cp, dist, fid = trimesh.proximity.closest_point(skin, V)
-        nrm = skin.face_normals[fid]
-        dekat = dist < 0.008
-        if not dekat.any():
-            break
-        disp = np.zeros_like(V)
-        disp[dekat] = (cp + nrm * 0.008 - V)[dekat]
-        for _ in range(4):
-            s = np.zeros_like(disp)
-            np.add.at(s, E[:, 0], disp[E[:, 1]])
-            np.add.at(s, E[:, 1], disp[E[:, 0]])
-            c = (np.bincount(E[:, 0], minlength=len(V))
-                 + np.bincount(E[:, 1], minlength=len(V)) + 1.0)
-            disp = (s + disp) / c[:, None]
-        V += disp
-        print("angkat siklus", siklus, "dekat", int(dekat.sum()),
-              "maks-geser", round(float(np.linalg.norm(disp, axis=1).max()), 4))
     print("jas: titik", len(V), "muka", len(F))
     w = bobot(t, V, F, ("root", "spine", "pelvis", "torso", "chest", "neck", "head", "clavicle", "shoulder", "upperarm", "lowerarm"))
     return V, F, w
@@ -384,12 +362,23 @@ def simpan(f, t, V, F, w):
 
 
 def licinkan(V, F, kali=8):
-    """Hilangkan riak kisi tanpa mengecilkan bentuk (Taubin)."""
+    """Hilangkan riak kisi tanpa mengecilkan bentuk (Taubin).
+
+    Titik di tepi batas (loop terbuka) dijepit, supaya kerah/lengan tidak
+    menyusut yang membuat bahu telanjang.
+    """
     A = tetangga(len(V), F)
     V = V.copy()
+    V0 = V.copy()
+    E = np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+    uq, cnt = np.unique(E, axis=0, return_counts=True)
+    tepi = np.zeros(len(V), bool)
+    tepi[uq[cnt == 1]] = True
     for _ in range(kali):
         V += 0.5 * (A @ V - V)
+        V[tepi] = V0[tepi]
         V -= 0.53 * (A @ V - V)
+        V[tepi] = V0[tepi]
     return V
 
 
