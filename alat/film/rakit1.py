@@ -42,6 +42,42 @@ jo.modifiers['rangka'].show_render = False
 studio.potret(K + 'diag-rest-nomod.png')
 jo.modifiers['rangka'].show_render = True
 studio.potret(K + 'diag-rest.png')
+# jas saja (bahan jas) pada pose dasar
+for nama in ('pria', 'celana'):
+    o = bpy.data.objects.get(nama)
+    if o:
+        o.hide_render = True
+studio.potret(K + 'diag-jas-bahan.png')
+for nama in ('pria', 'celana'):
+    o = bpy.data.objects.get(nama)
+    if o:
+        o.hide_render = False
+# tubuh saja
+jo.hide_render = True
+o = bpy.data.objects.get('celana')
+if o:
+    o.hide_render = True
+studio.potret(K + 'diag-tubuh.png')
+jo.hide_render = False
+if o:
+    o.hide_render = False
+# uji kedalaman: titik jas di sisi dalam permukaan tubuh?
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+dg2 = bpy.context.evaluated_depsgraph_get()
+bod = bpy.data.objects['pria'].evaluated_get(dg2)
+bvh = BVHTree.FromObject(bod, dg2)
+neg = 0
+dd = []
+for c in Vd[::7]:
+    loc, nor, idx, dist = bvh.find_nearest(Vector(c))
+    if nor is None:
+        continue
+    dd.append(dist)
+    if (Vector(c) - loc).dot(nor) < -0.002 and dist < 0.06:
+        neg += 1
+print('DIAG kedalaman n', len(dd), 'di-dalam:', neg,
+      'p50/p90', np.round(np.percentile(dd, [50, 90]), 3))
 
 # gerak + tongkat + topi mengikuti kepala
 G, top = tokoh1.gerak(r)
