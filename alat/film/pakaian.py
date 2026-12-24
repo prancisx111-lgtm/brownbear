@@ -142,16 +142,16 @@ def bahan_jas(folder):
     wol = s.tenun(220)
     n = s.benjol(wol, 0.18, 0.0004)
     terang = s.baru("RGBToBW", {"Color": warna}).outputs[0]
-    n = s.benjol(terang, 0.45, 0.006, n)
+    n = s.benjol(terang, 0.10, 0.002, n)
     s.masuk(s.p.inputs["Normal"], n)
     kulit = s.atr("kulit")
     # tepi (kulit tinggi) sedikit lebih gelap sebagai rongga bayangan
     warna = s.campur(kulit, warna, s.campur(0.55, warna, (0.004, 0.004, 0.005, 1)))
     s.masuk(s.p.inputs["Base Color"], warna)
-    s.masuk(s.p.inputs["Roughness"], 0.52)
-    s.masuk(s.p.inputs["Sheen Weight"], 0.3)
+    s.masuk(s.p.inputs["Roughness"], 0.68)
+    s.masuk(s.p.inputs["Sheen Weight"], 0.12)
     s.p.inputs["Sheen Roughness"].default_value = 0.35
     s.masuk(s.p.inputs["Sheen Tint"], (0.9, 0.9, 0.95, 1))
-    s.masuk(s.p.inputs["Coat Weight"], s.rentang(kulit, 0, 1, 0.45, 0.1))
+    s.masuk(s.p.inputs["Coat Weight"], s.rentang(kulit, 0, 1, 0.10, 0.03))
     s.p.inputs["Coat Roughness"].default_value = 0.18
     return s.m

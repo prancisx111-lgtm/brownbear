@@ -304,24 +304,19 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
     kp = np.zeros(len(V), int)
     kp[m] = np.arange(m.sum())
     V, F = V[m], kp[F]
-    # dorong kain ke luar kulit (min 1 cm) dengan medan perpindahan dihaluskan
-    # di sepanjang tepi mesh supaya tidak berkerut
+    # angkat kain yang menempel/masuk kulit: jarak <8 mm dipindah ke 8 mm di
+    # luar permukaan (arah wajah kulit), perpindahan dihaluskan anti-kerut
     skin = trimesh.Trimesh(vertices=S, faces=t.F, process=False)
     E = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0)
-    arah_n = None
-    for siklus in range(4):
-        cp, _d, fid = trimesh.proximity.closest_point(skin, V)
-        nr = skin.face_normals[fid]
-        rs = np.einsum("ij,ij->i", V - cp, nr)
-        if arah_n is None:
-            arah_n = 1.0 if np.median(rs) >= 0 else -1.0
-        nrm = nr * arah_n
-        rel = rs * arah_n
-        kurang = np.clip(0.010 - rel, 0, None)
-        if kurang.max() < 5e-4:
+    for siklus in range(3):
+        cp, dist, fid = trimesh.proximity.closest_point(skin, V)
+        nrm = skin.face_normals[fid]
+        dekat = dist < 0.008
+        if not dekat.any():
             break
-        disp = kurang[:, None] * nrm
-        for _ in range(5):
+        disp = np.zeros_like(V)
+        disp[dekat] = (cp + nrm * 0.008 - V)[dekat]
+        for _ in range(4):
             s = np.zeros_like(disp)
             np.add.at(s, E[:, 0], disp[E[:, 1]])
             np.add.at(s, E[:, 1], disp[E[:, 0]])
@@ -329,15 +324,8 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
                  + np.bincount(E[:, 1], minlength=len(V)) + 1.0)
             disp = (s + disp) / c[:, None]
         V += disp
-        print("dorong siklus", siklus, "kurang", int((kurang > 1e-4).sum()),
-              "maks", round(float(kurang.max()), 3))
-    # pengaman: titik yang masih masuk kulit, dorong keras sekali
-    cp, _d, fid = trimesh.proximity.closest_point(skin, V)
-    nrm = skin.face_normals[fid] * arah_n
-    rel = np.einsum("ij,ij->i", V - cp, nrm) * arah_n
-    keras = rel < 0.006
-    V[keras] = cp[keras] + nrm[keras] * 0.010
-    print("dorong keras:", int(keras.sum()), "dari", len(V))
+        print("angkat siklus", siklus, "dekat", int(dekat.sum()),
+              "maks-geser", round(float(np.linalg.norm(disp, axis=1).max()), 4))
     print("jas: titik", len(V), "muka", len(F))
     w = bobot(t, V, F, ("root", "spine", "pelvis", "torso", "chest", "neck", "head", "clavicle", "shoulder", "upperarm", "lowerarm"))
     return V, F, w

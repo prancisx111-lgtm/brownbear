@@ -89,10 +89,10 @@ for c in Vd[::7]:
     if nor is None:
         continue
     dd.append(dist)
-    if (cv - loc).dot(nor) < -0.002 and dist < 0.06:
+    if dist < 0.004:
         neg += 1
         titik_dalam.append((float(c[0]), float(c[1]), float(c[2])))
-print('DIAG kedalaman n', len(dd), 'di-dalam:', neg,
+print('DIAG kedalaman n', len(dd), 'menempel<4mm:', neg,
       'p50/p90', np.round(np.percentile(dd, [50, 90]), 3))
 if titik_dalam:
     a = np.array(titik_dalam)
