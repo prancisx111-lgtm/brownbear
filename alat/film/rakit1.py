@@ -22,6 +22,25 @@ studio.cahaya((0, 0, 1.4))
 studio.lampu('a', (2.5, -3, 3), (0, 0, 1), 260, 2.2, (1, 1, 1))
 studio.lampu('b', (-3, -2, 2.2), (0, 0, 1), 90, 2.2, (0.9, 0.92, 1))
 studio.kamera((0, 0, 1.1), 15, 3.0, 0.0, 50)
+# cetak keadaan rangka + simpan titik terekspresi
+for n in ('upperarm01.L', 'spine05', 'clavicle.L', 'lowerarm01.L'):
+    pb, bd = r.pose.bones.get(n), r.data.bones.get(n)
+    if pb and bd:
+        print('DIAG', n, 'rest', np.round(bd.matrix_local.translation, 3),
+              'pose', np.round(pb.matrix.translation, 3),
+              'sama', bool(np.allclose(bd.matrix_local, pb.matrix, atol=1e-4)))
+print('DIAG aksi', list(bpy.data.actions.keys()))
+dg = bpy.context.evaluated_depsgraph_get()
+jo = bpy.data.objects['jas']
+ev = jo.evaluated_get(dg)
+me = ev.to_mesh()
+Vd = np.empty(len(me.vertices) * 3)
+me.vertices.foreach_get('co', Vd)
+np.savez_compressed(K + 'diag-jas-rest.npz', V=Vd.reshape(-1, 3).astype('f4'))
+ev.to_mesh_clear()
+jo.modifiers['rangka'].show_render = False
+studio.potret(K + 'diag-rest-nomod.png')
+jo.modifiers['rangka'].show_render = True
 studio.potret(K + 'diag-rest.png')
 
 # gerak + tongkat + topi mengikuti kepala
