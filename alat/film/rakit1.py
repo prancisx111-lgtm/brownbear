@@ -32,16 +32,21 @@ for n in ('upperarm01.L', 'spine05', 'clavicle.L', 'lowerarm01.L'):
 print('DIAG aksi', list(bpy.data.actions.keys()))
 print('DIAG objek-mesh', sorted(o.name for o in bpy.data.objects if o.type == 'MESH'))
 # simpan vertik tubuh untuk dibandingkan dengan tubuh.npz
-bodv = bpy.data.objects.get('pria')
-if bodv:
+for nama in ('pria', 'pria.high-poly'):
+    ob = bpy.data.objects.get(nama)
+    if not ob:
+        print('DIAG tidak-ada', nama)
+        continue
+    print('DIAG', nama, 'hide-render', ob.hide_render, 'hide-view', ob.hide_viewport,
+          'mod', [m.type for m in ob.modifiers])
     dg3 = bpy.context.evaluated_depsgraph_get()
-    be = bodv.evaluated_get(dg3)
+    be = ob.evaluated_get(dg3)
     bme = be.to_mesh()
     Bv = np.empty(len(bme.vertices) * 3)
     bme.vertices.foreach_get('co', Bv)
-    np.savez_compressed(K + 'diag-tubuh-verts.npz', V=Bv.reshape(-1, 3).astype('f4'))
+    np.savez_compressed(K + f'diag-{nama}-verts.npz', V=Bv.reshape(-1, 3).astype('f4'))
     be.to_mesh_clear()
-    print('DIAG tubuh-vert', len(Bv) // 3)
+    print('DIAG', nama, 'vert', len(Bv) // 3)
 dg = bpy.context.evaluated_depsgraph_get()
 jo = bpy.data.objects['jas']
 ev = jo.evaluated_get(dg)
