@@ -207,6 +207,21 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
     Blo, Bhi = jaring(S[:, 2], S[:, 0], S[:, 1], zaB, xa)
     Clo, Chi = jaring(V[:, 2], V[:, 0], V[:, 1], zaC, xa)
 
+    def isi_grid(g, za_):
+        # isi sel kosong supaya rentang y bisa disampel bilinear halus
+        # (sampel sel terdekat membuat lipatan berkerut seperti kaleng)
+        from scipy.interpolate import griddata
+        gz, gx = np.meshgrid(za_, xa, indexing="ij")
+        m = np.isfinite(g)
+        if m.sum() < 8:
+            return g
+        pts = np.stack([gz[m], gx[m]], 1)
+        val = g[m]
+        q = np.stack([gz.ravel(), gx.ravel()], 1)
+        lin = griddata(pts, val, q, method="linear")
+        out = np.where(np.isfinite(lin), lin, griddata(pts, val, q, method="nearest"))
+        return out.reshape(g.shape)
+
     def perluas(lo, hi):
         # sel tubuh jarang (permukaan hanya memotong sel tepi) -> perlebar 3x3 supaya
         # rentang y tiap sel mewakili kedalaman bagian, bukan serpihan tunggal
@@ -218,22 +233,34 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
         hi2[mati] = np.nan
         return lo2, hi2
 
-    Blo, Bhi = perluas(Blo, Bhi)
+    Clo, Chi = isi_grid(Clo, zaC), isi_grid(Chi, zaC)
+    Blo, Bhi = isi_grid(Blo, zaB), isi_grid(Bhi, zaB)
     Clo, Chi = perluas(Clo, Chi)
+    Blo, Bhi = perluas(Blo, Bhi)
+    # pastikan tetap berhingga setelah perluas (interpolasi bilinear butuh angka)
+    Clo = np.where(np.isfinite(Clo), Clo, isi_grid(Clo, zaC))
+    Chi = np.where(np.isfinite(Chi), Chi, isi_grid(Chi, zaC))
+    Blo = np.where(np.isfinite(Blo), Blo, isi_grid(Blo, zaB))
+    Bhi = np.where(np.isfinite(Bhi), Bhi, isi_grid(Bhi, zaB))
     rowB = [np.nonzero(np.isfinite(Blo[r]))[0] for r in range(len(zaB))]
     rowC = [np.nonzero(np.isfinite(Clo[r]))[0] for r in range(len(zaC))]
     okB = np.array([r for r in range(len(zaB)) if len(rowB[r])])
     okC = np.array([r for r in range(len(zaC)) if len(rowC[r])])
 
-    def kolom(lo, hi, rows, ok, za, zq, xq):
-        iz = int(np.argmin(np.abs(za - zq)))
-        if not len(rows[iz]):
-            iz = int(ok[int(np.argmin(np.abs(za[ok] - zq)))])
-        r = rows[iz]
-        if not len(r):
-            return None
-        j = int(r[int(np.argmin(np.abs(xa[r] - xq)))])
-        return lo[iz, j], hi[iz, j]
+    def kolom(lo, hi, rows, ok, za_, zq, xq):
+        # sampel bilinear halus pada grid rentang-y (bukan sel terdekat)
+        iz = int(np.clip(np.searchsorted(za_, zq), 1, len(za_) - 1))
+        z0, z1 = iz - 1, iz
+        tz = (zq - za_[z0]) / max(float(za_[z1] - za_[z0]), 1e-9)
+        ix = int(np.clip(np.searchsorted(xa, xq), 1, len(xa) - 1))
+        x0, x1 = ix - 1, ix
+        tx = (xq - xa[x0]) / max(float(xa[x1] - xa[x0]), 1e-9)
+
+        def s(g):
+            return (g[z0, x0] * (1 - tz) * (1 - tx) + g[z0, x1] * (1 - tz) * tx
+                    + g[z1, x0] * tz * (1 - tx) + g[z1, x1] * tz * tx)
+
+        return s(lo), s(hi)
 
     y_asli = V[:, 1].copy()
     x_asli = V[:, 0].copy()
