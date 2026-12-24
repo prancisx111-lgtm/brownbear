@@ -25,8 +25,11 @@ tokoh1.pasang_tongkat(top)
 rekaman.terapkan(r, G)
 
 # adegan
-idx = next(i for i, a in enumerate(sys.argv) if a.endswith('rakit1.py'))
-A = sys.argv[idx + 1:]
+if '--' in sys.argv:
+    A = sys.argv[sys.argv.index('--') + 1:]
+else:
+    idx = next(i for i, a in enumerate(sys.argv) if a.endswith('rakit1.py'))
+    A = sys.argv[idx + 1:]
 SAMP = int(A[0]) if len(A) > 0 else 40
 RW = int(A[1]) if len(A) > 1 else 900
 RH = int(A[2]) if len(A) > 2 else 1400

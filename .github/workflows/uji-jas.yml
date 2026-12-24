@@ -6,7 +6,7 @@ on:
     inputs:
       sampel:
         description: Sampel Cycles untuk rakit1 (makin besar makin bersih dan lama)
-        default: "1500"
+        default: "40"
 
 permissions:
   contents: read
