@@ -251,10 +251,12 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62):
         # sampel bilinear halus pada grid rentang-y (bukan sel terdekat)
         iz = int(np.clip(np.searchsorted(za_, zq), 1, len(za_) - 1))
         z0, z1 = iz - 1, iz
-        tz = (zq - za_[z0]) / max(float(za_[z1] - za_[z0]), 1e-9)
+        # bobot diklip ke [0,1]: di luar rentang grid jangan diekstrapolasi
+        # (ekstrapolasi membuat nilai liar seperti y=-0.54 yang merobek kain)
+        tz = min(max((zq - za_[z0]) / max(float(za_[z1] - za_[z0]), 1e-9), 0.0), 1.0)
         ix = int(np.clip(np.searchsorted(xa, xq), 1, len(xa) - 1))
         x0, x1 = ix - 1, ix
-        tx = (xq - xa[x0]) / max(float(xa[x1] - xa[x0]), 1e-9)
+        tx = min(max((xq - xa[x0]) / max(float(xa[x1] - xa[x0]), 1e-9), 0.0), 1.0)
 
         def s(g):
             return (g[z0, x0] * (1 - tz) * (1 - tx) + g[z0, x1] * (1 - tz) * tx
