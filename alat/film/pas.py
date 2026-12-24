@@ -124,8 +124,10 @@ def _siluet(S, dz=0.02):
         if len(q) > 50:
             o[i, 1] = np.median(q[:, 0])
             o[i, 2] = q[:, 0].max() - q[:, 0].min()
-            o[i, 3] = np.median(q[:, 1])
-            o[i, 4] = q[:, 1].max() - q[:, 1].min()
+            # simpan y-min/y-maks sungguhan (median±setengah-span salah saat
+            # irisan ikut memuat lengan/tangan yang menjulur ke depan)
+            o[i, 3] = q[:, 1].min()
+            o[i, 4] = q[:, 1].max()
     for i in range(1, len(o)):
         if not o[i, 2]:
             o[i] = o[i - 1]
@@ -283,18 +285,23 @@ def jas(t, f, atas=1.58, z0=0.60, depan=0.98, belakang=0.62, simpan_dbg=None):
         cc = kolom(Clo, Chi, rowC, okC, zaC, z0v, x0)
         bb = kolom(Blo, Bhi, rowB, okB, zaB, w[i], xb)
         if cc is None:
-            cc = (ch[3] - ch[4] / 2, ch[3] + ch[4] / 2)
+            cc = (ch[3], ch[4])
         if bb is None:
-            bb = (bh[3] - bh[4] / 2, bh[3] + bh[4] / 2)
+            bb = (bh[3], bh[4])
         clo, chi = cc
         blo, bhi = bb
         if not (chi > clo):
             chi = clo + 0.004
         if not (bhi > blo) or bhi < 0:
-            # sel tubuh kosong/satu sisi -> pakai rentang irisan global
-            blo, bhi = bh[3] - bh[4] / 2, bh[3] + bh[4] / 2
-            if not (bhi > blo):
-                bhi = blo + 0.004
+            # sel tubuh rusak (mis. hanya memuat sisi depan sehingga y-maks<0)
+            # -> pinjam kolom sehat arah tengah tubuh, bukan statistik irisan
+            bb2 = kolom(Blo, Bhi, rowB, okB, zaB, w[i], xb * 0.5)
+            if bb2 is not None and bb2[1] > bb2[0] and bb2[1] > 0:
+                blo, bhi = bb2
+            else:
+                blo, bhi = bh[3], bh[4]
+                if not (bhi > blo):
+                    bhi = blo + 0.004
         y0 = min(max(y0, clo), chi)  # kunci ke rentang kolom (bin kosong -> tetangga terdekat)
         dbg_hi[i] = bhi
         dbg_lo[i] = blo
