@@ -70,11 +70,12 @@ bvh = BVHTree.FromObject(bod, dg2)
 neg = 0
 dd = []
 for c in Vd[::7]:
-    loc, nor, idx, dist = bvh.find_nearest(Vector(c))
+    cv = Vector((float(c[0]), float(c[1]), float(c[2])))
+    loc, nor, idx, dist = bvh.find_nearest(cv)
     if nor is None:
         continue
     dd.append(dist)
-    if (Vector(c) - loc).dot(nor) < -0.002 and dist < 0.06:
+    if (cv - loc).dot(nor) < -0.002 and dist < 0.06:
         neg += 1
 print('DIAG kedalaman n', len(dd), 'di-dalam:', neg,
       'p50/p90', np.round(np.percentile(dd, [50, 90]), 3))
