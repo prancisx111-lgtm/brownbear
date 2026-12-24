@@ -13,9 +13,13 @@ on:
       langkah:
         description: Jumlah langkah, makin besar makin rapi dan makin lama
         default: "40"
+      dari:
+        description: Nomor jalannya lama kalau hanya mau mengurai ulang kode bentuknya
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   daftar:
@@ -42,6 +46,8 @@ jobs:
       GAMBAR: ${{ matrix.kerja.g }}
       BENIH: ${{ matrix.kerja.b }}
       LANGKAH: ${{ inputs.langkah }}
+      DARI: ${{ inputs.dari }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -55,7 +61,8 @@ jobs:
           python -c "from huggingface_hub import snapshot_download as s; s('VAST-AI/TripoSG', local_dir='/tmp/bobot')"
       - name: Hitung bentuk
         run: |
-          mkdir hasil
+          mkdir -p hasil
+          if [ -n "$DARI" ]; then gh run download "$DARI" -n "bentuk-$GAMBAR-$BENIH" -D hasil; fi
           python alat/film/bentuk3d.py /tmp/triposg /tmp/bobot "alat/film/acuan/$GAMBAR.png" "$BENIH" "$LANGKAH" "hasil/$GAMBAR-$BENIH"
       - uses: actions/upload-artifact@v7
         with:
